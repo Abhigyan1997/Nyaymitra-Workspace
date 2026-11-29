@@ -1,27 +1,22 @@
 'use client'
-import { useRouter } from 'next/navigation'
 
-import {
-  FormEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertCircle,
-  ArrowRight,
-  CalendarDays,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
-  Clock3,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   Loader2,
+  Paperclip,
   Plus,
+  RefreshCw,
   Search,
-  ShieldCheck,
   Upload,
-  UserRound,
   X,
 } from 'lucide-react'
 import { premiumToast } from '@/lib/premium-toast'
@@ -35,8 +30,10 @@ const API_BASE_URL = (
   'https://nyaymitra-backend-production.up.railway.app/api/v1'
 ).replace(/\/$/, '')
 
-const LEGAL_REQUESTS_API =
-  `${API_BASE_URL}/legal-requests`
+const LEGAL_REQUESTS_API = `${API_BASE_URL}/legal-requests`
+
+const PAGE_SIZE = 10
+const MAX_FILE_MB = 10
 
 /* =========================================================
    TYPES
@@ -51,11 +48,7 @@ type LegalRequestStatus =
   | 'completed'
   | 'cancelled'
 
-type LegalRequestPriority =
-  | 'low'
-  | 'medium'
-  | 'high'
-  | 'urgent'
+type LegalRequestPriority = 'low' | 'medium' | 'high' | 'urgent'
 
 type LegalRequestCategory =
   | 'contract'
@@ -75,32 +68,24 @@ type LegalRequestCategory =
   | 'general'
   | 'other'
 
+type ProfessionalType = 'lawyer' | 'CA' | 'CS' | 'consultant' | 'not-sure'
+type SortKey = 'title' | 'priority' | 'status' | 'deadline' | 'createdAt'
+
 interface LegalRequest {
   _id?: string
   id?: string
   requestNumber?: string
-
   title: string
   category: LegalRequestCategory
   customCategory?: string
   description: string
   additionalInformation?: string
-
   priority: LegalRequestPriority
   deadline?: string
-
-  preferredProfessionalType?:
-  | 'lawyer'
-  | 'CA'
-  | 'CS'
-  | 'consultant'
-  | 'not-sure'
-
+  preferredProfessionalType?: ProfessionalType
   status: LegalRequestStatus
-
   createdAt?: string
   updatedAt?: string
-
   assignedTo?: {
     _id?: string
     fullName?: string
@@ -116,131 +101,75 @@ interface CreateLegalRequestPayload {
   additionalInformation?: string
   priority: LegalRequestPriority
   deadline?: string
-  preferredProfessionalType:
-  | 'lawyer'
-  | 'CA'
-  | 'CS'
-  | 'consultant'
-  | 'not-sure'
+  preferredProfessionalType: ProfessionalType
 }
 
 /* =========================================================
    CONSTANTS
 ========================================================= */
 
-const categories: {
-  value: LegalRequestCategory
-  label: string
-}[] = [
-    {
-      value: 'contract',
-      label: 'Contract / Agreement',
-    },
-    {
-      value: 'compliance',
-      label: 'Compliance',
-    },
-    {
-      value: 'corporate',
-      label: 'Corporate Matter',
-    },
-    {
-      value: 'employment',
-      label: 'Employment / HR',
-    },
-    {
-      value: 'ip',
-      label: 'IP / Trademark',
-    },
-    {
-      value: 'dispute',
-      label: 'Dispute',
-    },
-    {
-      value: 'legal-notice',
-      label: 'Legal Notice',
-    },
-    {
-      value: 'documentation',
-      label: 'Documentation',
-    },
-    {
-      value: 'regulatory',
-      label: 'Regulatory',
-    },
-    {
-      value: 'tax',
-      label: 'Tax / GST',
-    },
-    {
-      value: 'registration',
-      label: 'Registration / License',
-    },
-    {
-      value: 'governance',
-      label: 'Governance',
-    },
-    {
-      value: 'privacy',
-      label: 'Privacy / Data',
-    },
-    {
-      value: 'due-diligence',
-      label: 'Due Diligence',
-    },
-    {
-      value: 'general',
-      label: 'General Legal Matter',
-    },
-    {
-      value: 'other',
-      label: 'Other',
-    },
-  ]
+const categories: { value: LegalRequestCategory; label: string }[] = [
+  { value: 'contract', label: 'Contract / Agreement' },
+  { value: 'compliance', label: 'Compliance' },
+  { value: 'corporate', label: 'Corporate Matter' },
+  { value: 'employment', label: 'Employment / HR' },
+  { value: 'ip', label: 'IP / Trademark' },
+  { value: 'dispute', label: 'Dispute' },
+  { value: 'legal-notice', label: 'Legal Notice' },
+  { value: 'documentation', label: 'Documentation' },
+  { value: 'regulatory', label: 'Regulatory' },
+  { value: 'tax', label: 'Tax / GST' },
+  { value: 'registration', label: 'Registration / License' },
+  { value: 'governance', label: 'Governance' },
+  { value: 'privacy', label: 'Privacy / Data' },
+  { value: 'due-diligence', label: 'Due Diligence' },
+  { value: 'general', label: 'General Legal Matter' },
+  { value: 'other', label: 'Other' },
+]
 
-const statuses: {
-  value: 'all' | LegalRequestStatus
-  label: string
-}[] = [
-    {
-      value: 'all',
-      label: 'All',
-    },
-    {
-      value: 'submitted',
-      label: 'Submitted',
-    },
-    {
-      value: 'under-review',
-      label: 'Under Review',
-    },
-    {
-      value: 'assigned',
-      label: 'Assigned',
-    },
-    {
-      value: 'in-progress',
-      label: 'In Progress',
-    },
-    {
-      value: 'waiting-for-client',
-      label: 'Waiting',
-    },
-    {
-      value: 'completed',
-      label: 'Completed',
-    },
-  ]
+const TABS: { value: 'all' | LegalRequestStatus; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'submitted', label: 'Submitted' },
+  { value: 'under-review', label: 'Under review' },
+  { value: 'assigned', label: 'Assigned' },
+  { value: 'in-progress', label: 'In progress' },
+  { value: 'waiting-for-client', label: 'Waiting on you' },
+  { value: 'completed', label: 'Completed' },
+]
+
+const STATUS_META: Record<LegalRequestStatus, { label: string; dot: string }> = {
+  submitted: { label: 'Submitted', dot: 'bg-blue-500' },
+  'under-review': { label: 'Under review', dot: 'bg-amber-500' },
+  assigned: { label: 'Assigned', dot: 'bg-violet-500' },
+  'in-progress': { label: 'In progress', dot: 'bg-sky-500' },
+  'waiting-for-client': { label: 'Waiting on you', dot: 'bg-orange-500' },
+  completed: { label: 'Completed', dot: 'bg-emerald-500' },
+  cancelled: { label: 'Cancelled', dot: 'bg-slate-400' },
+}
+
+const PRIORITY_META: Record<LegalRequestPriority, { label: string; bars: number; color: string; rank: number }> = {
+  urgent: { label: 'Urgent', bars: 4, color: 'bg-red-500', rank: 0 },
+  high: { label: 'High', bars: 3, color: 'bg-orange-500', rank: 1 },
+  medium: { label: 'Medium', bars: 2, color: 'bg-amber-500', rank: 2 },
+  low: { label: 'Low', bars: 1, color: 'bg-emerald-500', rank: 3 },
+}
+
+const STATUS_RANK: Record<LegalRequestStatus, number> = {
+  'waiting-for-client': 0,
+  submitted: 1,
+  'under-review': 2,
+  assigned: 3,
+  'in-progress': 4,
+  completed: 5,
+  cancelled: 6,
+}
 
 /* =========================================================
    HELPERS
 ========================================================= */
 
 function getToken() {
-  if (typeof window === 'undefined') {
-    return ''
-  }
-
+  if (typeof window === 'undefined') return ''
   return (
     localStorage.getItem('token') ||
     localStorage.getItem('authToken') ||
@@ -249,313 +178,176 @@ function getToken() {
   )
 }
 
+function authHeaders(): Record<string, string> {
+  const token = getToken()
+  return {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
+}
+
 function formatDate(value?: string) {
   if (!value) return '—'
-
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) {
-    return '—'
-  }
-
-  return date.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  })
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 function relativeDate(value?: string) {
   if (!value) return '—'
-
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) {
-    return '—'
-  }
-
-  const diff =
-    Date.now() - date.getTime()
-
-  const minutes = Math.floor(
-    diff / 60000
-  )
-
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  const minutes = Math.floor((Date.now() - d.getTime()) / 60000)
   if (minutes < 1) return 'Just now'
   if (minutes < 60) return `${minutes}m ago`
-
   const hours = Math.floor(minutes / 60)
-
-  if (hours < 24) {
-    return `${hours}h ago`
-  }
-
+  if (hours < 24) return `${hours}h ago`
   const days = Math.floor(hours / 24)
-
-  if (days < 7) {
-    return `${days}d ago`
-  }
-
+  if (days < 7) return `${days}d ago`
   return formatDate(value)
 }
 
-function labelForCategory(
-  category?: LegalRequestCategory
-) {
-  const item = categories.find(
-    (entry) => entry.value === category
-  )
-
-  return (
-    item?.label ||
-    category ||
-    'General Legal Matter'
-  )
+function daysUntil(value: string) {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return 0
+  const t = new Date()
+  t.setHours(0, 0, 0, 0)
+  d.setHours(0, 0, 0, 0)
+  return Math.round((d.getTime() - t.getTime()) / 86400000)
 }
 
-function labelForStatus(
-  status: LegalRequestStatus
-) {
-  return status
-    .split('-')
-    .map(
-      (part) =>
-        part.charAt(0).toUpperCase() +
-        part.slice(1)
-    )
-    .join(' ')
+function deadlineInfo(r: LegalRequest) {
+  if (!r.deadline) return { text: 'No deadline', tone: 'text-muted-foreground' }
+  if (r.status === 'completed' || r.status === 'cancelled') return { text: '', tone: 'text-muted-foreground' }
+  const n = daysUntil(r.deadline)
+  if (n < 0) return { text: `${Math.abs(n)}d overdue`, tone: 'text-red-600 dark:text-red-400' }
+  if (n === 0) return { text: 'Today', tone: 'text-red-600 dark:text-red-400' }
+  if (n === 1) return { text: 'Tomorrow', tone: 'text-amber-600 dark:text-amber-400' }
+  if (n <= 7) return { text: `In ${n} days`, tone: 'text-amber-600 dark:text-amber-400' }
+  return { text: `In ${n} days`, tone: 'text-muted-foreground' }
+}
+
+function labelForCategory(category?: LegalRequestCategory, custom?: string) {
+  if (category === 'other' && custom) return custom
+  return categories.find((c) => c.value === category)?.label || category || 'General Legal Matter'
+}
+
+function initials(name?: string) {
+  if (!name) return ''
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join('')
+}
+
+function reqId(r: LegalRequest) {
+  return r._id || r.id || r.requestNumber || r.title
 }
 
 /* =========================================================
-   UI
+   ATOMS
 ========================================================= */
 
-function Card({
-  children,
+function StatusBadge({ status }: { status: LegalRequestStatus }) {
+  const m = STATUS_META[status] || STATUS_META.submitted
+  return (
+    <span className="inline-flex items-center gap-1.5 h-6 px-2 rounded-md border border-border bg-background text-xs font-medium text-foreground whitespace-nowrap">
+      <span className={`w-1.5 h-1.5 rounded-full ${m.dot}`} />
+      {m.label}
+    </span>
+  )
+}
+
+function PriorityMark({ priority }: { priority: LegalRequestPriority }) {
+  const m = PRIORITY_META[priority] || PRIORITY_META.medium
+  return (
+    <span className="inline-flex items-center gap-2 text-xs text-foreground whitespace-nowrap">
+      <span className="flex items-end gap-[2px] h-3" aria-hidden>
+        {[1, 2, 3, 4].map((n) => (
+          <span
+            key={n}
+            className={`w-[3px] rounded-sm ${n <= m.bars ? m.color : 'bg-border'}`}
+            style={{ height: `${n * 3}px` }}
+          />
+        ))}
+      </span>
+      {m.label}
+    </span>
+  )
+}
+
+function Avatar({ name }: { name?: string }) {
+  if (!name) return <span className="w-6 h-6 rounded-full border border-dashed border-border shrink-0" aria-hidden />
+  return (
+    <span className="w-6 h-6 rounded-full bg-primary/10 text-primary text-[10px] font-semibold flex items-center justify-center shrink-0">
+      {initials(name)}
+    </span>
+  )
+}
+
+function SortHead({
+  label,
+  k,
+  sort,
+  dir,
+  onSort,
   className = '',
 }: {
-  children: React.ReactNode
+  label: string
+  k: SortKey
+  sort: SortKey
+  dir: 'asc' | 'desc'
+  onSort: (k: SortKey) => void
   className?: string
 }) {
+  const active = sort === k
   return (
-    <div
-      className={`
-                rounded-2xl
-                border border-white/[0.07]
-                bg-white/[0.025]
-                backdrop-blur-xl
-                ${className}
-            `}
+    <th
+      scope="col"
+      aria-sort={active ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      className={`px-3 py-2.5 text-left text-xs font-medium text-muted-foreground ${className}`}
     >
-      {children}
-    </div>
+      <button onClick={() => onSort(k)} className="inline-flex items-center gap-1 hover:text-foreground transition-colors">
+        {label}
+        {active && (dir === 'asc' ? <ArrowUp className="w-3 h-3" /> : <ArrowDown className="w-3 h-3" />)}
+      </button>
+    </th>
   )
 }
 
-function StatusBadge({
-  status,
-}: {
-  status: LegalRequestStatus
-}) {
-  const map: Record<
-    LegalRequestStatus,
-    string
-  > = {
-    submitted:
-      'border-blue-400/20 bg-blue-400/10 text-blue-300',
-
-    'under-review':
-      'border-amber-400/20 bg-amber-400/10 text-amber-300',
-
-    assigned:
-      'border-violet-400/20 bg-violet-400/10 text-violet-300',
-
-    'in-progress':
-      'border-cyan-400/20 bg-cyan-400/10 text-cyan-300',
-
-    'waiting-for-client':
-      'border-orange-400/20 bg-orange-400/10 text-orange-300',
-
-    completed:
-      'border-emerald-400/20 bg-emerald-400/10 text-emerald-300',
-
-    cancelled:
-      'border-red-400/20 bg-red-400/10 text-red-300',
-  }
-
-  return (
-    <span
-      className={`
-                inline-flex
-                items-center
-                gap-1.5
-                rounded-full
-                border
-                px-2.5
-                py-1
-                text-[10px]
-                font-medium
-                whitespace-nowrap
-                ${map[status]}
-            `}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-
-      {labelForStatus(status)}
-    </span>
-  )
-}
-
-function PriorityBadge({
-  priority,
-}: {
-  priority: LegalRequestPriority
-}) {
-  const map = {
-    low: 'border-emerald-400/15 bg-emerald-400/[0.06] text-emerald-300',
-    medium:
-      'border-blue-400/15 bg-blue-400/[0.06] text-blue-300',
-    high: 'border-amber-400/15 bg-amber-400/[0.06] text-amber-300',
-    urgent:
-      'border-red-400/15 bg-red-400/[0.06] text-red-300',
-  }
-
-  return (
-    <span
-      className={`
-                rounded-full
-                border
-                px-2.5
-                py-1
-                text-[10px]
-                font-medium
-                capitalize
-                ${map[priority]}
-            `}
-    >
-      {priority}
-    </span>
-  )
-}
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  accent,
-}: {
-  label: string
-  value: number
-  icon: React.ComponentType<{
-    className?: string
-  }>
-  accent:
-  | 'amber'
-  | 'blue'
-  | 'emerald'
-  | 'red'
-  | 'violet'
-}) {
-  const accents = {
-    amber:
-      'text-amber-400 bg-amber-400/10 border-amber-400/10',
-    blue:
-      'text-blue-400 bg-blue-400/10 border-blue-400/10',
-    emerald:
-      'text-emerald-400 bg-emerald-400/10 border-emerald-400/10',
-    red:
-      'text-red-400 bg-red-400/10 border-red-400/10',
-    violet:
-      'text-violet-400 bg-violet-400/10 border-violet-400/10',
-  }
-
-  return (
-    <motion.div
-      whileHover={{ y: -2 }}
-    >
-      <Card className="h-full p-4 sm:p-5">
-        <div className="flex items-start justify-between gap-3">
-          <div
-            className={`
-                            flex h-9 w-9
-                            items-center justify-center
-                            rounded-xl
-                            border
-                            ${accents[accent]}
-                        `}
-          >
-            <Icon className="h-4 w-4" />
-          </div>
-        </div>
-
-        <div className="mt-5">
-          <p className="text-2xl font-semibold tracking-tight text-white">
-            {value}
-          </p>
-
-          <p className="mt-1 text-sm text-slate-300">
-            {label}
-          </p>
-        </div>
-      </Card>
-    </motion.div>
-  )
-}
+const input =
+  'w-full h-9 px-3 bg-background border border-border rounded-md text-sm text-foreground placeholder-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/60 focus:border-primary disabled:opacity-60'
+const btnGhost =
+  'inline-flex items-center justify-center gap-2 h-9 px-3 rounded-md border border-border bg-background text-sm font-medium text-foreground hover:bg-muted transition-colors disabled:opacity-50'
 
 /* =========================================================
-   NEW LEGAL REQUEST MODAL
+   NEW REQUEST DRAWER
 ========================================================= */
 
-function NewLegalRequestModal({
+function NewRequestDrawer({
   open,
-  submitting,
   onClose,
   onCreated,
 }: {
   open: boolean
-  submitting: boolean
   onClose: () => void
-  onCreated: (
-    request: LegalRequest
-  ) => void
+  onCreated: (request: LegalRequest) => void
 }) {
-  const [title, setTitle] =
-    useState('')
+  const [title, setTitle] = useState('')
+  const [category, setCategory] = useState<LegalRequestCategory>('general')
+  const [customCategory, setCustomCategory] = useState('')
+  const [priority, setPriority] = useState<LegalRequestPriority>('medium')
+  const [deadline, setDeadline] = useState('')
+  const [professionalType, setProfessionalType] = useState<ProfessionalType>('not-sure')
+  const [description, setDescription] = useState('')
+  const [additionalInformation, setAdditionalInformation] = useState('')
+  const [files, setFiles] = useState<File[]>([])
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  const [category, setCategory] =
-    useState<LegalRequestCategory>(
-      'general'
-    )
-
-  const [customCategory, setCustomCategory] =
-    useState('')
-
-  const [priority, setPriority] =
-    useState<LegalRequestPriority>(
-      'medium'
-    )
-
-  const [deadline, setDeadline] =
-    useState('')
-
-  const [professionalType, setProfessionalType] =
-    useState<
-      CreateLegalRequestPayload['preferredProfessionalType']
-    >('not-sure')
-
-  const [description, setDescription] =
-    useState('')
-
-  const [additionalInformation, setAdditionalInformation] =
-    useState('')
-
-  const [selectedFiles, setSelectedFiles] =
-    useState<File[]>([])
-
-  const [error, setError] =
-    useState('')
-
-  const resetForm = () => {
+  const reset = () => {
     setTitle('')
     setCategory('general')
     setCustomCategory('')
@@ -564,728 +356,325 @@ function NewLegalRequestModal({
     setProfessionalType('not-sure')
     setDescription('')
     setAdditionalInformation('')
-    setSelectedFiles([])
+    setFiles([])
     setError('')
   }
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (submitting) return
-
-    resetForm()
+    reset()
     onClose()
+  }, [submitting, onClose])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && handleClose()
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [open, handleClose])
+
+  const addFiles = (list: FileList | null) => {
+    if (!list) return
+    const next: File[] = []
+    Array.from(list).forEach((f) => {
+      if (f.size > MAX_FILE_MB * 1024 * 1024) {
+        premiumToast.warning('File too large', { description: `${f.name} is over ${MAX_FILE_MB} MB.` })
+      } else if (!files.some((x) => x.name === f.name && x.size === f.size)) {
+        next.push(f)
+      }
+    })
+    setFiles((cur) => [...cur, ...next])
   }
 
-  const handleSubmit = async (
-    event: FormEvent<HTMLFormElement>
-  ) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
     if (!title.trim()) {
-      setError(
-        'Please enter a request title.'
-      )
-
-      premiumToast.warning('Request title required', {
-        description: 'Give your legal request a clear title.',
-      })
-
+      setError('Please enter a request title.')
+      premiumToast.warning('Request title required', { description: 'Give your legal request a clear title.' })
       return
     }
-
     if (!description.trim()) {
-      setError(
-        'Please describe your legal requirement.'
-      )
-
-      premiumToast.warning('Description required', {
-        description: 'Tell us what legal help you need.',
-      })
-
+      setError('Please describe your legal requirement.')
+      premiumToast.warning('Description required', { description: 'Tell us what legal help you need.' })
       return
     }
-
-    if (
-      category === 'other' &&
-      !customCategory.trim()
-    ) {
-      setError(
-        'Please specify your legal matter.'
-      )
-
-      premiumToast.warning('Specify the matter', {
-        description: 'Since you selected "Other", describe the category.',
-      })
-
+    if (category === 'other' && !customCategory.trim()) {
+      setError('Please specify your legal matter.')
+      premiumToast.warning('Specify the matter', { description: 'Since you selected "Other", describe the category.' })
       return
     }
 
     try {
+      setSubmitting(true)
       setError('')
 
-      const token = getToken()
-
-      const payload: CreateLegalRequestPayload =
-      {
+      const payload: CreateLegalRequestPayload = {
         title: title.trim(),
         category,
-        customCategory:
-          customCategory.trim() ||
-          undefined,
+        customCategory: customCategory.trim() || undefined,
         priority,
-        deadline:
-          deadline || undefined,
-        preferredProfessionalType:
-          professionalType,
-        description:
-          description.trim(),
-        additionalInformation:
-          additionalInformation.trim() ||
-          undefined,
+        deadline: deadline || undefined,
+        preferredProfessionalType: professionalType,
+        description: description.trim(),
+        additionalInformation: additionalInformation.trim() || undefined,
       }
 
       /*
-       * JSON request.
-       *
-       * Files are selected in the UI and can be
-       * connected to your R2 attachment endpoint
-       * later. The legal request itself is created
-       * through this API.
+       * JSON request. Selected files can be connected to your
+       * R2 attachment endpoint later; the request itself is
+       * created through this API.
        */
-
-      const response = await fetch(
-        LEGAL_REQUESTS_API,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type':
-              'application/json',
-            ...(token
-              ? {
-                Authorization:
-                  `Bearer ${token}`,
-              }
-              : {}),
-          },
-          body: JSON.stringify(
-            payload
-          ),
-        }
-      )
+      const response = await fetch(LEGAL_REQUESTS_API, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(payload),
+      })
 
       let result: any = null
-
       try {
-        result =
-          await response.json()
+        result = await response.json()
       } catch {
         // ignore
       }
 
-      if (!response.ok) {
-        throw new Error(
-          result?.message ||
-          'Failed to create legal request.'
-        )
-      }
+      if (!response.ok) throw new Error(result?.message || 'Failed to create legal request.')
 
-      const createdRequest =
-        result?.data ||
-        result?.request ||
-        result
+      const created: LegalRequest = result?.data || result?.request || result
+      onCreated(created)
 
-      onCreated(createdRequest)
-
-      // ===== SUCCESS TOAST =====
       premiumToast.success('Legal request submitted', {
-        description: createdRequest?.requestNumber
-          ? `${createdRequest.requestNumber} is now with our legal team.`
+        description: created?.requestNumber
+          ? `${created.requestNumber} is now with our legal team.`
           : 'Our legal team has received your request.',
       })
 
-      resetForm()
+      reset()
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : 'Failed to create legal request.'
-
+      const message = err instanceof Error ? err.message : 'Failed to create legal request.'
       setError(message)
-
-      // ===== ERROR TOAST =====
-      premiumToast.error('Request failed', {
-        description: message,
-      })
+      premiumToast.error('Request failed', { description: message })
+    } finally {
+      setSubmitting(false)
     }
   }
 
-  if (!open) {
-    return null
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-      <motion.div
-        initial={{
-          opacity: 0,
-          y: 16,
-          scale: 0.98,
-        }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          scale: 1,
-        }}
-        className="max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.09] bg-[#0b0d10] shadow-2xl"
-      >
-        {/* Header */}
-        <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/[0.06] bg-[#0b0d10]/95 px-5 py-5 backdrop-blur-xl sm:px-6">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400">
-              NyayMitra
-            </p>
-
-            <h2 className="mt-1 text-xl font-semibold tracking-tight text-white">
-              New Legal Request
-            </h2>
-
-            <p className="mt-1 max-w-xl text-xs leading-5 text-slate-500">
-              Raise any legal, compliance,
-              documentation, corporate or
-              regulatory requirement.
-            </p>
-          </div>
-
-          <button
-            type="button"
+    <AnimatePresence>
+      {open && (
+        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true">
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="absolute inset-0 bg-black/40"
             onClick={handleClose}
-            disabled={submitting}
-            className="rounded-lg p-2 text-slate-500 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-40"
+          />
+          <motion.aside
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ type: 'tween', duration: 0.22, ease: 'easeOut' }}
+            className="absolute right-0 top-0 bottom-0 w-full sm:w-[560px] bg-card border-l border-border shadow-2xl flex flex-col"
           >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-6 p-5 sm:p-6"
-        >
-          {error && (
-            <div className="flex items-start gap-3 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-xs text-red-300">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-
-              <span>{error}</span>
-            </div>
-          )}
-
-          {/* Request summary */}
-          <section>
-            <div className="mb-4">
-              <h3 className="text-sm font-semibold text-white">
-                Request details
-              </h3>
-
-              <p className="mt-1 text-xs text-slate-600">
-                Tell us what legal help your
-                business needs.
-              </p>
-            </div>
-
-            <div className="grid gap-5 md:grid-cols-2">
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                  Request title *
-                </label>
-
-                <input
-                  required
-                  value={title}
-                  onChange={(e) =>
-                    setTitle(
-                      e.target.value
-                    )
-                  }
-                  placeholder="e.g. Need help reviewing an employee agreement"
-                  className="w-full rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-sm text-white outline-none placeholder:text-slate-700 focus:border-amber-400/30"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                  Request category *
-                </label>
-
-                <select
-                  value={category}
-                  onChange={(e) =>
-                    setCategory(
-                      e.target
-                        .value as LegalRequestCategory
-                    )
-                  }
-                  className="w-full rounded-xl border border-white/[0.07] bg-[#101318] px-3.5 py-3 text-sm text-white outline-none focus:border-amber-400/30"
-                >
-                  {categories.map(
-                    (item) => (
-                      <option
-                        key={
-                          item.value
-                        }
-                        value={
-                          item.value
-                        }
-                      >
-                        {item.label}
-                      </option>
-                    )
-                  )}
-                </select>
-              </div>
-
-              {category ===
-                'other' && (
-                  <div>
-                    <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                      Specify matter *
-                    </label>
-
-                    <input
-                      value={
-                        customCategory
-                      }
-                      onChange={(
-                        e
-                      ) =>
-                        setCustomCategory(
-                          e
-                            .target
-                            .value
-                        )
-                      }
-                      placeholder="e.g. Government authority communication"
-                      className="w-full rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-sm text-white outline-none placeholder:text-slate-700 focus:border-amber-400/30"
-                    />
-                  </div>
-                )}
-
-              <div>
-                <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                  Priority
-                </label>
-
-                <div className="grid grid-cols-4 gap-2">
-                  {(
-                    [
-                      'low',
-                      'medium',
-                      'high',
-                      'urgent',
-                    ] as LegalRequestPriority[]
-                  ).map(
-                    (item) => (
-                      <button
-                        key={
-                          item
-                        }
-                        type="button"
-                        onClick={() =>
-                          setPriority(
-                            item
-                          )
-                        }
-                        className={`
-                                                    rounded-xl
-                                                    border
-                                                    px-2
-                                                    py-2.5
-                                                    text-[10px]
-                                                    font-medium
-                                                    capitalize
-                                                    transition
-                                                    ${priority ===
-                            item
-                            ? item ===
-                              'urgent'
-                              ? 'border-red-400/30 bg-red-400/10 text-red-300'
-                              : item ===
-                                'high'
-                                ? 'border-amber-400/30 bg-amber-400/10 text-amber-300'
-                                : 'border-blue-400/30 bg-blue-400/10 text-blue-300'
-                            : 'border-white/[0.07] bg-white/[0.02] text-slate-500 hover:bg-white/[0.04] hover:text-white'
-                          }
-                                                `}
-                      >
-                        {item}
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                  Deadline
-                </label>
-
-                <input
-                  type="date"
-                  value={
-                    deadline
-                  }
-                  onChange={(e) =>
-                    setDeadline(
-                      e.target
-                        .value
-                    )
-                  }
-                  className="w-full rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-sm text-white outline-none focus:border-amber-400/30"
-                />
-              </div>
-
-              <div>
-                <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                  Preferred professional
-                </label>
-
-                <select
-                  value={
-                    professionalType
-                  }
-                  onChange={(e) =>
-                    setProfessionalType(
-                      e.target
-                        .value as CreateLegalRequestPayload['preferredProfessionalType']
-                    )
-                  }
-                  className="w-full rounded-xl border border-white/[0.07] bg-[#101318] px-3.5 py-3 text-sm text-white outline-none focus:border-amber-400/30"
-                >
-                  <option value="not-sure">
-                    Not sure
-                  </option>
-
-                  <option value="lawyer">
-                    Lawyer
-                  </option>
-
-                  <option value="CA">
-                    Chartered Accountant
-                  </option>
-
-                  <option value="CS">
-                    Company Secretary
-                  </option>
-
-                  <option value="consultant">
-                    Consultant
-                  </option>
-                </select>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                  Describe your legal requirement *
-                </label>
-
-                <textarea
-                  required
-                  rows={6}
-                  value={
-                    description
-                  }
-                  onChange={(e) =>
-                    setDescription(
-                      e.target
-                        .value
-                    )
-                  }
-                  placeholder="Explain your situation, what happened, what you need, relevant dates, parties involved, and the outcome you're looking for..."
-                  className="w-full resize-none rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-700 focus:border-amber-400/30"
-                />
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="mb-2 block text-[11px] font-medium text-slate-500">
-                  Additional information
-                </label>
-
-                <textarea
-                  rows={3}
-                  value={
-                    additionalInformation
-                  }
-                  onChange={(e) =>
-                    setAdditionalInformation(
-                      e.target
-                        .value
-                    )
-                  }
-                  placeholder="Anything else the legal team should know..."
-                  className="w-full resize-none rounded-xl border border-white/[0.07] bg-white/[0.025] px-3.5 py-3 text-sm leading-6 text-white outline-none placeholder:text-slate-700 focus:border-amber-400/30"
-                />
-              </div>
-            </div>
-          </section>
-
-          {/* Attachments */}
-          <section>
-            <div className="mb-4">
-              <h3 className="text-sm font-semibold text-white">
-                Supporting documents
-              </h3>
-
-              <p className="mt-1 text-xs text-slate-600">
-                Add contracts, notices,
-                certificates, screenshots or
-                other useful files.
-              </p>
-            </div>
-
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-dashed border-white/[0.10] bg-white/[0.02] px-4 py-4 transition hover:border-amber-400/30 hover:bg-white/[0.035]">
-              <div className="flex items-center gap-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-400/10">
-                  <Upload className="h-4 w-4 text-amber-400" />
-                </div>
-
-                <div>
-                  <p className="text-xs font-medium text-white">
-                    Upload documents
-                  </p>
-
-                  <p className="mt-1 text-[10px] text-slate-600">
-                    PDF, DOC, DOCX,
-                    JPG, PNG
-                  </p>
-                </div>
-              </div>
-
-              <span className="rounded-lg border border-white/[0.07] px-3 py-2 text-[10px] text-slate-400">
-                Browse
-              </span>
-
-              <input
-                type="file"
-                multiple
-                accept=".pdf,.doc,.docx,image/*"
-                className="hidden"
-                onChange={(e) =>
-                  setSelectedFiles(
-                    Array.from(
-                      e
-                        .target
-                        .files ||
-                      []
-                    )
-                  )
-                }
-              />
-            </label>
-
-            {selectedFiles.length >
-              0 && (
-                <div className="mt-3 space-y-2">
-                  {selectedFiles.map(
-                    (
-                      file
-                    ) => (
-                      <div
-                        key={
-                          file.name
-                        }
-                        className="flex items-center gap-3 rounded-xl bg-white/[0.02] px-3 py-2.5"
-                      >
-                        <FileText className="h-4 w-4 text-slate-500" />
-
-                        <span className="flex-1 truncate text-xs text-slate-300">
-                          {
-                            file.name
-                          }
-                        </span>
-
-                        <span className="text-[10px] text-slate-600">
-                          {(
-                            file.size /
-                            1024 /
-                            1024
-                          ).toFixed(
-                            2
-                          )}{' '}
-                          MB
-                        </span>
-                      </div>
-                    )
-                  )}
-                </div>
-              )}
-          </section>
-
-          {/* Footer */}
-          <div className="flex flex-col-reverse gap-2 border-t border-white/[0.06] pt-5 sm:flex-row sm:justify-end">
-            <button
-              type="button"
-              onClick={
-                handleClose
-              }
-              disabled={
-                submitting
-              }
-              className="rounded-xl border border-white/[0.07] px-4 py-3 text-sm text-slate-400 transition hover:bg-white/[0.04] hover:text-white disabled:opacity-40"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={
-                submitting
-              }
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-semibold text-black transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-
-                  Submitting...
-                </>
-              ) : (
-                <>
-                  <Plus className="h-4 w-4" />
-
-                  Submit Legal Request
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      </motion.div>
-    </div>
-  )
-}
-
-/* =========================================================
-   REQUEST CARD
-========================================================= */
-
-function RequestCard({
-  request,
-  onClick,
-}: {
-  request: LegalRequest
-  onClick: () => void
-}) {
-  return (
-    <motion.button
-      initial={{
-        opacity: 0,
-        y: 8,
-      }}
-      animate={{
-        opacity: 1,
-        y: 0,
-      }}
-      whileHover={{
-        y: -2,
-      }}
-      onClick={onClick}
-      className="w-full text-left"
-    >
-      <Card className="p-5 transition hover:border-white/[0.13] hover:bg-white/[0.04]">
-        <div className="flex items-start gap-4">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-400/10 text-amber-400">
-            <FileText className="h-5 w-5" />
-          </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-border">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="truncate text-sm font-semibold text-white">
-                    {
-                      request.title
-                    }
-                  </h3>
-
-                  <StatusBadge
-                    status={
-                      request.status
-                    }
-                  />
-                </div>
-
-                <p className="mt-1 text-[10px] uppercase tracking-wider text-slate-600">
-                  {
-                    request.requestNumber
-                      ? request.requestNumber
-                      : 'Legal Request'
-                  }
+                <p className="text-xs text-muted-foreground mb-1">New request</p>
+                <h2 className="text-lg font-semibold text-foreground">Raise a legal request</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                  Describe the issue. We will route it to the right professional.
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={submitting}
+                aria-label="Close"
+                className="w-8 h-8 rounded-md flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted shrink-0 disabled:opacity-40"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
-              <div className="flex items-center gap-2">
-                <PriorityBadge
-                  priority={
-                    request.priority
-                  }
+            <form id="legal-request-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-5 space-y-4">
+              {error && (
+                <div className="flex items-start gap-2 px-3 py-2.5 rounded-md border border-red-500/30 bg-red-500/5 text-sm text-red-600 dark:text-red-400">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="break-words">{error}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1.5">Title *</label>
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Review an employee agreement"
+                  className={input}
+                  autoFocus
                 />
-
-                <Chevron />
               </div>
-            </div>
 
-            <p className="mt-4 line-clamp-2 text-xs leading-6 text-slate-500">
-              {
-                request.description
-              }
-            </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">Category *</label>
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value as LegalRequestCategory)}
+                    className={input}
+                  >
+                    {categories.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">Deadline</label>
+                  <input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} className={input} />
+                </div>
+              </div>
 
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/[0.05] pt-4 text-[10px] text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-3.5 w-3.5" />
-
-                {labelForCategory(
-                  request.category
-                )}
-              </span>
-
-              {request.deadline && (
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays className="h-3.5 w-3.5" />
-
-                  Due{' '}
-                  {formatDate(
-                    request.deadline
-                  )}
-                </span>
+              {category === 'other' && (
+                <div>
+                  <label className="block text-sm font-medium text-foreground mb-1.5">Specify matter *</label>
+                  <input
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    placeholder="Government authority communication"
+                    className={input}
+                  />
+                </div>
               )}
 
-              <span className="inline-flex items-center gap-1.5">
-                <Clock3 className="h-3.5 w-3.5" />
+              <div>
+                <span className="block text-sm font-medium text-foreground mb-1.5">Priority</span>
+                <div className="grid grid-cols-4 rounded-md border border-border p-0.5 bg-muted/40">
+                  {(['low', 'medium', 'high', 'urgent'] as LegalRequestPriority[]).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPriority(p)}
+                      className={`h-8 rounded text-sm font-medium transition-colors ${priority === p
+                        ? 'bg-background text-foreground shadow-sm border border-border'
+                        : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                    >
+                      {PRIORITY_META[p].label}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                {relativeDate(
-                  request.createdAt
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1.5">Preferred professional</label>
+                <select
+                  value={professionalType}
+                  onChange={(e) => setProfessionalType(e.target.value as ProfessionalType)}
+                  className={input}
+                >
+                  <option value="not-sure">Not sure</option>
+                  <option value="lawyer">Lawyer</option>
+                  <option value="CA">Chartered Accountant</option>
+                  <option value="CS">Company Secretary</option>
+                  <option value="consultant">Consultant</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1.5">Describe your requirement *</label>
+                <textarea
+                  rows={6}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="What happened, what you need, relevant dates, parties involved, and the outcome you want"
+                  className={`${input} h-auto py-2 resize-none leading-6`}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-foreground mb-1.5">Additional information</label>
+                <textarea
+                  rows={3}
+                  value={additionalInformation}
+                  onChange={(e) => setAdditionalInformation(e.target.value)}
+                  placeholder="Anything else the legal team should know"
+                  className={`${input} h-auto py-2 resize-none leading-6`}
+                />
+              </div>
+
+              <div>
+                <span className="block text-sm font-medium text-foreground mb-1.5">Supporting documents</span>
+                <label className="flex items-center gap-3 rounded-lg border border-dashed border-border bg-muted/30 px-4 py-3.5 cursor-pointer hover:border-primary/50 hover:bg-muted/50 transition-colors">
+                  <span className="w-9 h-9 rounded-md bg-background border border-border flex items-center justify-center shrink-0">
+                    <Upload className="w-4 h-4 text-muted-foreground" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-foreground">Upload files</span>
+                    <span className="block text-xs text-muted-foreground">
+                      PDF, DOC, DOCX, JPG, PNG. Up to {MAX_FILE_MB} MB each.
+                    </span>
+                  </span>
+                  <input
+                    type="file"
+                    multiple
+                    accept=".pdf,.doc,.docx,image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      addFiles(e.target.files)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+
+                {files.length > 0 && (
+                  <ul className="mt-3 rounded-lg border border-border divide-y divide-border">
+                    {files.map((f) => (
+                      <li key={`${f.name}-${f.size}`} className="flex items-center gap-3 px-3 py-2">
+                        <FileText className="w-4 h-4 text-muted-foreground shrink-0" />
+                        <span className="flex-1 truncate text-sm text-foreground">{f.name}</span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {(f.size / 1024 / 1024).toFixed(2)} MB
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setFiles((cur) => cur.filter((x) => x !== f))}
+                          aria-label={`Remove ${f.name}`}
+                          className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </span>
+              </div>
+            </form>
 
-              {request.assignedTo && (
-                <span className="inline-flex items-center gap-1.5">
-                  <UserRound className="h-3.5 w-3.5" />
-
-                  {
-                    request
-                      .assignedTo
-                      .fullName
-                  }
-                </span>
-              )}
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-border bg-card">
+              <button type="button" onClick={handleClose} disabled={submitting} className={btnGhost}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="legal-request-form"
+                disabled={submitting}
+                className="inline-flex items-center gap-2 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 disabled:opacity-50"
+              >
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                {submitting ? 'Submitting…' : 'Submit request'}
+              </button>
             </div>
-          </div>
+          </motion.aside>
         </div>
-      </Card>
-    </motion.button>
-  )
-}
-
-function Chevron() {
-  return (
-    <ArrowRight className="h-4 w-4 text-slate-700" />
+      )}
+    </AnimatePresence>
   )
 }
 
@@ -1295,609 +684,534 @@ function Chevron() {
 
 export default function LegalRequestsPage() {
   const router = useRouter()
-  const [requests, setRequests] =
-    useState<LegalRequest[]>([])
 
-  const [loading, setLoading] =
-    useState(true)
+  const [requests, setRequests] = useState<LegalRequest[]>([])
+  const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
+  const [fetchError, setFetchError] = useState('')
+  const [showDrawer, setShowDrawer] = useState(false)
 
-  const [fetchError, setFetchError] =
-    useState('')
+  const [search, setSearch] = useState('')
+  const [activeStatus, setActiveStatus] = useState<'all' | LegalRequestStatus>('all')
+  const [category, setCategory] = useState('all')
+  const [priority, setPriority] = useState('all')
+  const [sort, setSort] = useState<SortKey>('createdAt')
+  const [dir, setDir] = useState<'asc' | 'desc'>('desc')
+  const [page, setPage] = useState(1)
 
-  const [showModal, setShowModal] =
-    useState(false)
+  const searchRef = useRef<HTMLInputElement>(null)
 
-  const [submitting, setSubmitting] =
-    useState(false)
+  /* ---------- FETCH ---------- */
+  const fetchRequests = useCallback(async (silent = false) => {
+    try {
+      if (!silent) setLoading(true)
+      setFetchError('')
 
-  const [search, setSearch] =
-    useState('')
+      const response = await fetch(LEGAL_REQUESTS_API, {
+        method: 'GET',
+        headers: authHeaders(),
+        cache: 'no-store',
+      })
 
-  const [activeStatus, setActiveStatus] =
-    useState<
-      'all' | LegalRequestStatus
-    >('all')
-
-
-  /* -------------------------------------------------------
-     FETCH REQUESTS
-  ------------------------------------------------------- */
-
-  const fetchRequests =
-    useCallback(async () => {
+      let result: any = null
       try {
-        setLoading(true)
-        setFetchError('')
-
-        const token = getToken()
-
-        const response =
-          await fetch(
-            LEGAL_REQUESTS_API,
-            {
-              method: 'GET',
-              headers: {
-                'Content-Type':
-                  'application/json',
-                ...(token
-                  ? {
-                    Authorization:
-                      `Bearer ${token}`,
-                  }
-                  : {}),
-              },
-              cache: 'no-store',
-            }
-          )
-
-        let result: any = null
-
-        try {
-          result =
-            await response.json()
-        } catch {
-          // ignore
-        }
-
-        if (!response.ok) {
-          throw new Error(
-            result?.message ||
-            'Failed to load legal requests.'
-          )
-        }
-
-        const payload =
-          result?.data ??
-          result?.requests ??
-          result
-
-        const list =
-          Array.isArray(
-            payload
-          )
-            ? payload
-            : Array.isArray(
-              payload?.requests
-            )
-              ? payload.requests
-              : []
-
-        setRequests(list)
-      } catch (err) {
-        console.error(
-          'Legal requests fetch error:',
-          err
-        )
-
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'Unable to load legal requests.'
-
-        setFetchError(message)
-
-        // ===== ERROR TOAST =====
-        premiumToast.error('Could not load requests', {
-          description: message,
-        })
-      } finally {
-        setLoading(false)
+        result = await response.json()
+      } catch {
+        // ignore
       }
-    }, [])
+
+      if (!response.ok) throw new Error(result?.message || 'Failed to load legal requests.')
+
+      const payload = result?.data ?? result?.requests ?? result
+      const list = Array.isArray(payload) ? payload : Array.isArray(payload?.requests) ? payload.requests : []
+      setRequests(list)
+    } catch (err) {
+      console.error('Legal requests fetch error:', err)
+      const message = err instanceof Error ? err.message : 'Unable to load legal requests.'
+      setFetchError(message)
+      premiumToast.error('Could not load requests', { description: message })
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
     void fetchRequests()
   }, [fetchRequests])
 
-  /* -------------------------------------------------------
-     CREATE
-  ------------------------------------------------------- */
-
-  const handleCreated = async (
-    createdRequest: LegalRequest
-  ) => {
-    setSubmitting(true)
-
-    try {
-      setRequests(
-        (current) => [
-          createdRequest,
-          ...current,
-        ]
-      )
-
-      setShowModal(false)
-    } finally {
-      setSubmitting(false)
-    }
+  const handleRefresh = async () => {
+    setRefreshing(true)
+    await fetchRequests(true)
+    setRefreshing(false)
   }
 
-  /* -------------------------------------------------------
-     FILTER
-  ------------------------------------------------------- */
+  const handleCreated = (created: LegalRequest) => {
+    setRequests((cur) => [created, ...cur])
+    setShowDrawer(false)
+  }
 
-  const filteredRequests =
-    useMemo(() => {
-      const term =
-        search
-          .trim()
-          .toLowerCase()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName
+      const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
+      if (e.key === '/' && !typing && !showDrawer) {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showDrawer])
 
-      return requests.filter(
-        (request) => {
-          const searchable = [
-            request.title,
-            request.requestNumber,
-            request.description,
-            request.category,
-          ]
-            .filter(Boolean)
-            .join(' ')
-            .toLowerCase()
-
-          const searchMatch =
-            !term ||
-            searchable.includes(term)
-
-          const statusMatch =
-            activeStatus ===
-            'all' ||
-            request.status ===
-            activeStatus
-
-          return (
-            searchMatch &&
-            statusMatch
-          )
-        }
-      )
-    }, [
-      requests,
-      search,
-      activeStatus,
-    ])
-
-  /* -------------------------------------------------------
-     STATS
-  ------------------------------------------------------- */
-
+  /* ---------- DERIVED ---------- */
   const stats = useMemo(() => {
+    const open = requests.filter((r) => r.status !== 'completed' && r.status !== 'cancelled')
     return {
       total: requests.length,
-
-      submitted: requests.filter(
-        (r) =>
-          r.status ===
-          'submitted'
-      ).length,
-
-      inProgress:
-        requests.filter(
-          (r) =>
-            r.status ===
-            'under-review' ||
-            r.status ===
-            'assigned' ||
-            r.status ===
-            'in-progress'
-        ).length,
-
-      completed:
-        requests.filter(
-          (r) =>
-            r.status ===
-            'completed'
-        ).length,
+      open: open.length,
+      waiting: requests.filter((r) => r.status === 'waiting-for-client').length,
+      urgent: open.filter((r) => r.priority === 'urgent').length,
+      completed: requests.filter((r) => r.status === 'completed').length,
     }
   }, [requests])
 
-  /* -------------------------------------------------------
-     LOADING
-  ------------------------------------------------------- */
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: requests.length }
+    requests.forEach((r) => {
+      c[r.status] = (c[r.status] || 0) + 1
+    })
+    return c
+  }, [requests])
 
-  if (loading) {
-    return (
-      <main className="w-full min-w-0 min-h-full bg-[#070707] text-white">
-        <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
-          <div className="animate-pulse space-y-6">
-            <div className="h-10 w-64 rounded bg-white/[0.04]" />
+  const filtered = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    const m = dir === 'asc' ? 1 : -1
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              {[1, 2, 3, 4].map(
-                (item) => (
-                  <div
-                    key={item}
-                    className="h-32 rounded-2xl bg-white/[0.04]"
-                  />
-                )
-              )}
-            </div>
+    const list = requests.filter((r) => {
+      const hay = [r.title, r.requestNumber, r.description, r.category, r.customCategory]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+      return (
+        (!term || hay.includes(term)) &&
+        (activeStatus === 'all' || r.status === activeStatus) &&
+        (category === 'all' || r.category === category) &&
+        (priority === 'all' || r.priority === priority)
+      )
+    })
 
-            <div className="h-28 rounded-2xl bg-white/[0.04]" />
+    list.sort((a, b) => {
+      switch (sort) {
+        case 'title':
+          return a.title.localeCompare(b.title) * m
+        case 'priority':
+          return ((PRIORITY_META[a.priority]?.rank ?? 2) - (PRIORITY_META[b.priority]?.rank ?? 2)) * m
+        case 'status':
+          return ((STATUS_RANK[a.status] ?? 9) - (STATUS_RANK[b.status] ?? 9)) * m
+        case 'deadline': {
+          const ad = a.deadline ? new Date(a.deadline).getTime() : Number.POSITIVE_INFINITY
+          const bd = b.deadline ? new Date(b.deadline).getTime() : Number.POSITIVE_INFINITY
+          if (ad === bd) return 0
+          return (ad - bd) * m
+        }
+        default:
+          return (new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime()) * m
+      }
+    })
+    return list
+  }, [requests, search, activeStatus, category, priority, sort, dir])
 
-            <div className="space-y-3">
-              {[1, 2, 3].map(
-                (item) => (
-                  <div
-                    key={item}
-                    className="h-40 rounded-2xl bg-white/[0.04]"
-                  />
-                )
-              )}
-            </div>
-          </div>
-        </div>
-      </main>
-    )
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pageItems = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  const from = filtered.length ? (safePage - 1) * PAGE_SIZE + 1 : 0
+  const to = Math.min(safePage * PAGE_SIZE, filtered.length)
+
+  useEffect(() => {
+    setPage(1)
+  }, [search, activeStatus, category, priority, sort, dir])
+
+  const hasFilters = !!search || activeStatus !== 'all' || category !== 'all' || priority !== 'all'
+  const clearFilters = () => {
+    setSearch('')
+    setActiveStatus('all')
+    setCategory('all')
+    setPriority('all')
   }
 
+  const onSort = (k: SortKey) => {
+    if (sort === k) setDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSort(k)
+      setDir(k === 'createdAt' ? 'desc' : 'asc')
+    }
+  }
+
+  const openRequest = (r: LegalRequest) => {
+    const id = r._id || r.id
+    if (!id) return
+    router.push(`/dashboard/legal-requests/${id}`)
+  }
+
+  const metrics = [
+    { label: 'Total', value: stats.total, tone: 'text-foreground' },
+    { label: 'Open', value: stats.open, tone: 'text-foreground' },
+    { label: 'Waiting on you', value: stats.waiting, tone: stats.waiting ? 'text-amber-600 dark:text-amber-400' : 'text-foreground' },
+    { label: 'Urgent', value: stats.urgent, tone: stats.urgent ? 'text-red-600 dark:text-red-400' : 'text-foreground' },
+    { label: 'Completed', value: stats.completed, tone: 'text-foreground' },
+  ]
+
+  /* =========================================================
+     RENDER
+  ========================================================= */
+
   return (
-    <main className="w-full min-w-0 min-h-full bg-[#070707] text-white">
-      {/* Background glow */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute left-1/2 top-[-300px] h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-amber-400/[0.035] blur-[140px]" />
-      </div>
-
-      <div className="relative w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
-        {/* =====================================================
-                    HEADER
-                ===================================================== */}
-
-        <motion.header
-          initial={{
-            opacity: 0,
-            y: -10,
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-          }}
-          className="border-b border-white/[0.06] pb-6"
-        >
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              {/* <div className="mb-3 flex items-center gap-2 text-xs text-slate-600">
-                <span>
-                  Business Dashboard
-                </span>
-
-                <span>
-                  /
-                </span>
-
-                <span className="text-slate-300">
-                  Legal Requests
-                </span>
-              </div> */}
-
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-amber-400/20 bg-amber-400/10">
-                  <ShieldCheck className="h-5 w-5 text-amber-400" />
-                </div>
-
-                <div>
-                  <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-                    Legal Requests
-                  </h1>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    Raise and track any legal requirement for your business.
-                  </p>
-                </div>
-              </div>
-            </div>
-
+    <main className="w-full min-w-0 min-h-full bg-background">
+      <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8 space-y-5">
+        {/* HEADER */}
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground mb-1">Workspace / Legal requests</p>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground">Legal requests</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <button onClick={handleRefresh} disabled={refreshing} aria-label="Refresh" className={`${btnGhost} w-9 px-0`}>
+              <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
             <button
-              type="button"
-              onClick={() =>
-                setShowModal(
-                  true
-                )
-              }
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-semibold text-black shadow-lg shadow-amber-400/10 transition hover:bg-amber-300"
+              onClick={() => setShowDrawer(true)}
+              className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors flex-1 sm:flex-none"
             >
-              <Plus className="h-4 w-4" />
-
-              New Legal Request
+              <Plus className="w-4 h-4" />
+              New request
             </button>
           </div>
-        </motion.header>
+        </header>
 
-        {/* =====================================================
-                    ERROR
-                ===================================================== */}
-
-        {fetchError && (
-          <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-red-400/20 bg-red-400/[0.06] px-4 py-3 text-xs text-red-300">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4" />
-
-              {fetchError}
+        {/* METRICS */}
+        <section
+          aria-label="Summary"
+          className="grid grid-cols-2 lg:grid-cols-5 rounded-lg border border-border bg-card [&>*]:border-border max-lg:[&>*:nth-child(even)]:border-l max-lg:[&>*:nth-child(n+3)]:border-t lg:divide-x lg:divide-border"
+        >
+          {metrics.map((m, i) => (
+            <div key={m.label} className={`px-4 py-3.5 ${i === 4 ? 'max-lg:col-span-2' : ''}`}>
+              <p className="text-xs text-muted-foreground">{m.label}</p>
+              {loading ? (
+                <div className="h-7 w-10 mt-1 rounded bg-muted animate-pulse" />
+              ) : (
+                <p className={`text-2xl font-semibold tabular-nums mt-0.5 ${m.tone}`}>{m.value}</p>
+              )}
             </div>
+          ))}
+        </section>
 
-            <button
-              type="button"
-              onClick={() =>
-                void fetchRequests()
-              }
-              className="rounded-lg border border-red-400/20 px-3 py-1.5 text-[10px] font-medium hover:bg-red-400/10"
-            >
+        {/* NEEDS ATTENTION */}
+        {!loading && stats.waiting > 0 && (
+          <button
+            onClick={() => setActiveStatus('waiting-for-client')}
+            className="w-full flex items-center justify-between gap-3 px-4 py-3 rounded-md border border-amber-500/30 bg-amber-500/5 text-left hover:bg-amber-500/10 transition-colors"
+          >
+            <span className="flex items-center gap-2.5 min-w-0 text-sm text-foreground">
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>
+                <span className="font-medium">{stats.waiting}</span>{' '}
+                {stats.waiting === 1 ? 'request needs' : 'requests need'} your input before work can continue.
+              </span>
+            </span>
+            <span className="text-sm font-medium text-foreground shrink-0">Review</span>
+          </button>
+        )}
+
+        {/* TABS */}
+        <nav
+          aria-label="Status"
+          className="-mx-4 px-4 sm:mx-0 sm:px-0 flex gap-1 overflow-x-auto border-b border-border"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          {TABS.map((t) => {
+            const active = activeStatus === t.value
+            return (
+              <button
+                key={t.value}
+                onClick={() => setActiveStatus(t.value)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors ${active ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
+                  }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  {t.label}
+                  {!loading && (
+                    <span className="text-xs tabular-nums px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                      {counts[t.value] || 0}
+                    </span>
+                  )}
+                </span>
+                {active && <span className="absolute left-2 right-2 -bottom-px h-0.5 bg-primary rounded-full" />}
+              </button>
+            )
+          })}
+        </nav>
+
+        {/* TOOLBAR */}
+        <div className="flex flex-col md:flex-row md:items-center gap-2">
+          <div className="relative flex-1 md:max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search requests"
+              className={`${input} pl-9 pr-9`}
+            />
+            {search ? (
+              <button
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-muted-foreground hover:text-foreground"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <kbd className="hidden md:block absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground border border-border rounded px-1.5 py-0.5">
+                /
+              </kbd>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 md:flex gap-2">
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category" className={`${input} md:w-48`}>
+              <option value="all">All categories</option>
+              {categories.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <select value={priority} onChange={(e) => setPriority(e.target.value)} aria-label="Priority" className={`${input} md:w-36`}>
+              <option value="all">All priorities</option>
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+
+          {hasFilters && (
+            <button onClick={clearFilters} className="text-sm text-muted-foreground hover:text-foreground md:ml-1 text-left">
+              Reset
+            </button>
+          )}
+        </div>
+
+        {/* ERROR */}
+        {fetchError && (
+          <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-md border border-red-500/30 bg-red-500/5 text-sm text-red-600 dark:text-red-400">
+            <span className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span className="break-words">{fetchError}</span>
+            </span>
+            <button onClick={() => void fetchRequests()} className="font-medium underline shrink-0">
               Retry
             </button>
           </div>
         )}
 
-        {/* =====================================================
-                    STATS
-                ===================================================== */}
-
-        <section className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard
-            label="Total Requests"
-            value={
-              stats.total
-            }
-            icon={FileText}
-            accent="blue"
-          />
-
-          <StatCard
-            label="Submitted"
-            value={
-              stats.submitted
-            }
-            icon={Clock3}
-            accent="amber"
-          />
-
-          <StatCard
-            label="In Progress"
-            value={
-              stats.inProgress
-            }
-            icon={
-              ShieldCheck
-            }
-            accent="violet"
-          />
-
-          <StatCard
-            label="Completed"
-            value={
-              stats.completed
-            }
-            icon={
-              CheckCircle2
-            }
-            accent="emerald"
-          />
-        </section>
-
-        {/* =====================================================
-                    FILTERS
-                ===================================================== */}
-
-        <section className="mt-6">
-          <Card className="p-4">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="relative w-full lg:max-w-md">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
-
-                <input
-                  value={search}
-                  onChange={(e) =>
-                    setSearch(
-                      e.target
-                        .value
-                    )
-                  }
-                  placeholder="Search legal requests..."
-                  className="w-full rounded-xl border border-white/[0.07] bg-white/[0.025] py-3 pl-10 pr-4 text-sm text-white outline-none placeholder:text-slate-700 focus:border-amber-400/30"
-                />
-              </div>
-
-              <div className="flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain">
-                {statuses.map(
-                  (
-                    item
-                  ) => (
-                    <button
-                      key={
-                        item.value
-                      }
-                      type="button"
-                      onClick={() =>
-                        setActiveStatus(
-                          item.value
-                        )
-                      }
-                      className={`
-                                                shrink-0
-                                                rounded-xl
-                                                border
-                                                px-3
-                                                py-2.5
-                                                text-xs
-                                                font-medium
-                                                transition
-                                                ${activeStatus ===
-                          item.value
-                          ? 'border-amber-400/20 bg-amber-400/10 text-amber-300'
-                          : 'border-white/[0.07] bg-white/[0.02] text-slate-500 hover:bg-white/[0.04] hover:text-white'
-                        }
-                                            `}
+        {/* TABLE */}
+        <section className="w-full min-w-0 overflow-x-auto rounded-lg border border-border bg-card">
+          <table className="hidden md:table w-full text-[13px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/40">
+                <SortHead label="Request" k="title" sort={sort} dir={dir} onSort={onSort} className="pl-4" />
+                <th scope="col" className="hidden xl:table-cell px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  Category
+                </th>
+                <SortHead label="Priority" k="priority" sort={sort} dir={dir} onSort={onSort} className="hidden lg:table-cell" />
+                <SortHead label="Status" k="status" sort={sort} dir={dir} onSort={onSort} />
+                <SortHead label="Deadline" k="deadline" sort={sort} dir={dir} onSort={onSort} />
+                <th scope="col" className="hidden lg:table-cell px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  Assigned to
+                </th>
+                <SortHead label="Created" k="createdAt" sort={sort} dir={dir} onSort={onSort} className="hidden xl:table-cell pr-4" />
+              </tr>
+            </thead>
+            <tbody>
+              {loading
+                ? Array.from({ length: 6 }).map((_, i) => (
+                  <tr key={i} className="border-b border-border last:border-0">
+                    <td colSpan={7} className="px-4 py-3.5">
+                      <div className="h-4 rounded bg-muted animate-pulse" style={{ width: `${60 + ((i * 7) % 35)}%` }} />
+                    </td>
+                  </tr>
+                ))
+                : pageItems.map((r) => {
+                  const dl = deadlineInfo(r)
+                  const owner = r.assignedTo?.fullName
+                  const needsInput = r.status === 'waiting-for-client'
+                  return (
+                    <tr
+                      key={reqId(r)}
+                      onClick={() => openRequest(r)}
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === 'Enter' && openRequest(r)}
+                      className="group border-b border-border last:border-0 cursor-pointer hover:bg-muted/50 focus:outline-none focus-visible:bg-muted/60 transition-colors"
                     >
-                      {
-                        item.label
-                      }
+                      <td className="pl-4 pr-3 py-3 align-middle max-w-[380px]">
+                        <p className="font-medium text-foreground truncate">{r.title}</p>
+                        <p className="text-xs text-muted-foreground truncate mt-0.5">
+                          {r.requestNumber || 'Legal request'}
+                        </p>
+                      </td>
+                      <td className="hidden xl:table-cell px-3 py-3 align-middle text-muted-foreground">
+                        {labelForCategory(r.category, r.customCategory)}
+                      </td>
+                      <td className="hidden lg:table-cell px-3 py-3 align-middle">
+                        <PriorityMark priority={r.priority} />
+                      </td>
+                      <td className="px-3 py-3 align-middle">
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={r.status} />
+                          {needsInput && <span className="w-1.5 h-1.5 rounded-full bg-amber-500" aria-label="Needs your input" />}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 align-middle whitespace-nowrap">
+                        <p className="text-foreground tabular-nums">{r.deadline ? formatDate(r.deadline) : '—'}</p>
+                        {dl.text && <p className={`text-xs mt-0.5 ${dl.tone}`}>{dl.text}</p>}
+                      </td>
+                      <td className="hidden lg:table-cell px-3 py-3 align-middle">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Avatar name={owner} />
+                          <span className={`truncate max-w-[140px] ${owner ? 'text-foreground' : 'text-muted-foreground'}`}>
+                            {owner || 'Unassigned'}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="hidden xl:table-cell pl-3 pr-4 py-3 align-middle text-muted-foreground whitespace-nowrap">
+                        {relativeDate(r.createdAt)}
+                      </td>
+                    </tr>
+                  )
+                })}
+            </tbody>
+          </table>
+
+          {/* MOBILE LIST */}
+          <ul className="md:hidden divide-y divide-border">
+            {loading
+              ? Array.from({ length: 5 }).map((_, i) => (
+                <li key={i} className="p-4">
+                  <div className="h-4 w-2/3 rounded bg-muted animate-pulse mb-2" />
+                  <div className="h-3 w-1/3 rounded bg-muted animate-pulse" />
+                </li>
+              ))
+              : pageItems.map((r) => {
+                const dl = deadlineInfo(r)
+                const owner = r.assignedTo?.fullName
+                return (
+                  <li key={reqId(r)}>
+                    <button onClick={() => openRequest(r)} className="w-full text-left p-4 active:bg-muted/60">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground leading-snug">{r.title}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                            {r.requestNumber || 'Legal request'} · {labelForCategory(r.category, r.customCategory)}
+                          </p>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0 mt-0.5" />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mt-2.5">
+                        <StatusBadge status={r.status} />
+                        <PriorityMark priority={r.priority} />
+                      </div>
+                      <div className="flex items-center justify-between gap-3 mt-2.5 text-xs">
+                        <span className="text-foreground tabular-nums">
+                          {r.deadline ? formatDate(r.deadline) : 'No deadline'}
+                          {dl.text && <span className={`ml-1.5 ${dl.tone}`}>{dl.text}</span>}
+                        </span>
+                        <span className="flex items-center gap-1.5 text-muted-foreground min-w-0">
+                          <Avatar name={owner} />
+                          <span className="truncate max-w-[90px]">{owner || 'Unassigned'}</span>
+                        </span>
+                      </div>
                     </button>
-                  )
+                  </li>
+                )
+              })}
+          </ul>
+
+          {/* EMPTY */}
+          {!loading && filtered.length === 0 && !fetchError && (
+            <div className="py-16 px-4 text-center">
+              <div className="w-10 h-10 mx-auto mb-3 rounded-full bg-muted flex items-center justify-center">
+                {hasFilters ? (
+                  <Search className="w-5 h-5 text-muted-foreground" />
+                ) : (
+                  <Paperclip className="w-5 h-5 text-muted-foreground" />
                 )}
               </div>
-            </div>
-          </Card>
-        </section>
-
-        {/* =====================================================
-                    REQUEST LIST
-                ===================================================== */}
-
-        <section className="mt-6">
-          <div className="mb-4 flex items-end justify-between">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400">
-                Request inbox
-              </p>
-
-              <h2 className="mt-1 text-lg font-semibold text-white">
-                Your legal matters
-              </h2>
-            </div>
-
-            <p className="text-xs text-slate-600">
-              {
-                filteredRequests.length
-              }{' '}
-              request
-              {filteredRequests.length !==
-                1
-                ? 's'
-                : ''}
-            </p>
-          </div>
-
-          {filteredRequests.length ===
-            0 ? (
-            <Card className="p-10 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-400/10">
-                <FileText className="h-5 w-5 text-amber-400" />
-              </div>
-
-              <h3 className="mt-4 text-sm font-semibold text-white">
-                No legal requests
+              <h3 className="text-sm font-semibold text-foreground">
+                {hasFilters ? 'No requests match these filters' : 'No legal requests yet'}
               </h3>
-
-              <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-slate-600">
-                Raise a legal request for
-                anything from contract review
-                and compliance to disputes,
-                notices, documentation or
-                general legal assistance.
+              <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto">
+                {hasFilters
+                  ? 'Reset the filters or change your search.'
+                  : 'Raise a request for contracts, compliance, notices, disputes or anything else. We will route it to the right professional.'}
               </p>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setShowModal(
-                    true
-                  )
-                }
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-semibold text-black hover:bg-amber-300"
-              >
-                <Plus className="h-4 w-4" />
-
-                Create your first request
-              </button>
-            </Card>
-          ) : (
-            <div className="space-y-3">
-              <AnimatePresence>
-                {filteredRequests.map(
-                  (
-                    request
-                  ) => (
-                    <RequestCard
-                      key={
-                        request._id ||
-                        request.id ||
-                        request.requestNumber
-                      }
-                      request={
-                        request
-                      }
-                      onClick={() => {
-                        const requestId =
-                          request._id || request.id
-
-                        if (!requestId) return
-
-                        router.push(
-                          `/dashboard/legal-requests/${requestId}`
-                        )
-                      }}
-                    />
-                  )
+              <div className="mt-4">
+                {hasFilters ? (
+                  <button onClick={clearFilters} className={btnGhost}>
+                    Reset filters
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setShowDrawer(true)}
+                    className="inline-flex items-center gap-2 h-9 px-4 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90"
+                  >
+                    <Plus className="w-4 h-4" /> New request
+                  </button>
                 )}
-              </AnimatePresence>
+              </div>
+            </div>
+          )}
+
+          {/* FOOTER */}
+          {!loading && filtered.length > 0 && (
+            <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-border rounded-b-lg bg-muted/20">
+              <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
+                {from}–{to} of {filtered.length}
+              </p>
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-muted-foreground tabular-nums mr-1">
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  disabled={safePage <= 1}
+                  onClick={() => setPage(safePage - 1)}
+                  aria-label="Previous page"
+                  className={`${btnGhost} w-8 h-8 px-0`}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage(safePage + 1)}
+                  aria-label="Next page"
+                  className={`${btnGhost} w-8 h-8 px-0`}
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           )}
         </section>
 
-        {/* =====================================================
-                    INFO
-                ===================================================== */}
-
-        <section className="mt-6">
-          <Card className="p-5">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-400/10">
-                <AlertCircle className="h-5 w-5 text-blue-400" />
-              </div>
-
-              <div>
-                <p className="text-sm font-medium text-white">
-                  One place for every legal issue
-                </p>
-
-                <p className="mt-1 text-xs leading-5 text-slate-600">
-                  You don't need to know which legal
-                  category your issue belongs to.
-                  Describe your problem and
-                  NyayMitra can route it to the
-                  appropriate legal professional.
-                </p>
-              </div>
-            </div>
-          </Card>
-        </section>
+        <p className="flex items-start gap-2 text-xs text-muted-foreground">
+          <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+          You do not need to pick the right category. Describe the problem and NyayMitra routes it to the appropriate
+          legal professional.
+        </p>
       </div>
 
-      {/* =====================================================
-                NEW REQUEST MODAL
-            ===================================================== */}
-
-      <NewLegalRequestModal
-        open={showModal}
-        submitting={submitting}
-        onClose={() =>
-          setShowModal(
-            false
-          )
-        }
-        onCreated={
-          handleCreated
-        }
-      />
+      <NewRequestDrawer open={showDrawer} onClose={() => setShowDrawer(false)} onCreated={handleCreated} />
     </main>
   )
 }

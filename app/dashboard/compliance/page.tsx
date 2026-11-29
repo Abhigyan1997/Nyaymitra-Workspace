@@ -878,8 +878,8 @@ export default function CompliancePage() {
   ========================================================= */
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5">
+    <div className="w-full min-w-0 min-h-full bg-background">
+      <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8 space-y-5">
         {/* HEADER */}
         <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
@@ -1079,7 +1079,7 @@ export default function CompliancePage() {
         </AnimatePresence>
 
         {/* TABLE (md+) */}
-        <section className="rounded-lg border border-border bg-card">
+        <section className="w-full min-w-0 rounded-lg border border-border bg-card">
           <table className="hidden md:table w-full text-[13px]">
             <thead>
               <tr className="border-b border-border bg-muted/40">
@@ -1455,8 +1455,8 @@ export default function CompliancePage() {
                             type="button"
                             onClick={() => setForm((c) => ({ ...c, priority: p }))}
                             className={`h-8 rounded text-sm font-medium transition-colors ${form.priority === p
-                                ? 'bg-background text-foreground shadow-sm border border-border'
-                                : 'text-muted-foreground hover:text-foreground'
+                              ? 'bg-background text-foreground shadow-sm border border-border'
+                              : 'text-muted-foreground hover:text-foreground'
                               }`}
                           >
                             {PRIORITY_META[p].label}

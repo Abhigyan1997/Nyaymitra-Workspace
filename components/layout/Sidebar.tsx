@@ -70,12 +70,6 @@ const navItems: NavItem[] = [
     badgeKey: 'documents',
   },
   {
-    label: 'Compliance',
-    icon: ShieldCheck,
-    href: '/dashboard/compliance',
-    badgeKey: 'compliance',
-  },
-  {
     label: 'Contracts',
     icon: FileText,
     href: '/dashboard/contracts',
@@ -86,6 +80,12 @@ const navItems: NavItem[] = [
     icon: BrainCircuit,
     href: '/dashboard/contract-intelligence',
     badgeKey: 'contractsIntelligence',
+  },
+  {
+    label: 'Compliance',
+    icon: ShieldCheck,
+    href: '/dashboard/compliance',
+    badgeKey: 'compliance',
   },
   {
     label: 'Legal Requests',
