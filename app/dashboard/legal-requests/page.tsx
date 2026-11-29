@@ -735,7 +735,7 @@ function NewLegalRequestModal({
           y: 0,
           scale: 1,
         }}
-        className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/[0.09] bg-[#0b0d10] shadow-2xl"
+        className="max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-3xl overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.09] bg-[#0b0d10] shadow-2xl"
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/[0.06] bg-[#0b0d10]/95 px-5 py-5 backdrop-blur-xl sm:px-6">
@@ -1517,8 +1517,8 @@ export default function LegalRequestsPage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-[#070707] text-white">
-        <div className="mx-auto max-w-[1500px] px-4 py-8 sm:px-6 lg:px-8">
+      <main className="w-full min-w-0 min-h-full bg-[#070707] text-white">
+        <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
           <div className="animate-pulse space-y-6">
             <div className="h-10 w-64 rounded bg-white/[0.04]" />
 
@@ -1552,13 +1552,13 @@ export default function LegalRequestsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#070707] text-white">
+    <main className="w-full min-w-0 min-h-full bg-[#070707] text-white">
       {/* Background glow */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden">
         <div className="absolute left-1/2 top-[-300px] h-[500px] w-[700px] -translate-x-1/2 rounded-full bg-amber-400/[0.035] blur-[140px]" />
       </div>
 
-      <div className="relative mx-auto max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8">
+      <div className="relative w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
         {/* =====================================================
                     HEADER
                 ===================================================== */}
@@ -1716,7 +1716,7 @@ export default function LegalRequestsPage() {
                 />
               </div>
 
-              <div className="flex gap-2 overflow-x-auto">
+              <div className="flex min-w-0 max-w-full gap-2 overflow-x-auto overscroll-x-contain">
                 {statuses.map(
                   (
                     item

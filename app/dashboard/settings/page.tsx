@@ -54,7 +54,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row h-full min-h-screen bg-black">
+    <div className="flex w-full min-w-0 min-h-full flex-col lg:flex-row bg-black">
       {/* Mobile Header with Dropdown */}
       <div className="lg:hidden sticky top-0 z-30 bg-black border-b border-zinc-800 px-4 py-3">
         <div className="flex items-center justify-between">
@@ -166,7 +166,7 @@ export default function SettingsPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3 }}
-        className="flex-1 p-4 sm:p-6 overflow-y-auto max-w-4xl mx-auto w-full bg-black"
+        className="flex-1 w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8 overflow-y-auto bg-black"
       >
         {/* Desktop Header */}
         {/* <div className="hidden lg:block mb-8">

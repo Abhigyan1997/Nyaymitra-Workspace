@@ -6,7 +6,7 @@ import Link from "next/link"
 import {
     AlertTriangle, ArrowRight, ArrowUpRight, Building2, CalendarClock, ChevronDown, ChevronUp,
     ClipboardList, FileText, FileUp, LayoutGrid, List, Mail, MapPin, Phone, Plus,
-    RefreshCw, Search, ShieldCheck, Trash2, Upload, User, X,
+    RefreshCw, Scale, Search, ShieldCheck, Trash2, Upload, User, X,
 } from "lucide-react"
 
 import { NewRequestModal, PriorityBadge, StatusBadge } from "@/components/contracts/contracts"
@@ -117,7 +117,7 @@ function DeleteContractModal({ contract, busy, onCancel, onConfirm }: {
             onMouseDown={(e) => e.target === e.currentTarget && !busy && onCancel()}
         >
             <div role="dialog" aria-modal="true" aria-labelledby="delete-title"
-                className="w-full max-w-md rounded-2xl border border-red-900/40 bg-zinc-950 shadow-2xl">
+                className="w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-red-900/40 bg-zinc-950 shadow-2xl">
                 <div className="flex items-start gap-3 border-b border-zinc-800 p-5">
                     <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-2 text-red-400">
                         <Trash2 className="size-5" />
@@ -230,7 +230,7 @@ function UploadContractModal({ open, onClose, onUploaded }: {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
             onMouseDown={(e) => e.target === e.currentTarget && close()}>
             <div role="dialog" aria-modal="true" aria-labelledby="upload-title"
-                className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
+                className="w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
                 <div className="flex items-start justify-between border-b border-zinc-800 p-6">
                     <div>
                         <h2 id="upload-title" className="text-lg font-semibold text-white">Upload a contract</h2>
@@ -321,7 +321,7 @@ function DetailDrawer({ selected, onClose, onRequestDelete, onAdvance, advancing
 
     return (
         <div className="fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-            <aside role="dialog" aria-modal="true" className="flex h-full w-full max-w-md flex-col overflow-y-auto border-l border-zinc-800 bg-zinc-950">
+            <aside role="dialog" aria-modal="true" className="flex h-full min-w-0 w-full max-w-md flex-col overflow-y-auto overscroll-contain border-l border-zinc-800 bg-zinc-950">
                 {selected.kind === "contract" ? (() => {
                     const c = selected.item
                     const cp = counterpartyOf(c)
@@ -590,9 +590,9 @@ function PortfolioOverview({ stats, pipeline, stage, onStage, upcoming, onOpen, 
     ]
     return (
         <section aria-label="Portfolio overview"
-            className="overflow-hidden rounded-3xl border border-zinc-800 bg-[radial-gradient(900px_300px_at_0%_0%,rgba(250,204,21,0.07),transparent_60%)] bg-zinc-950">
-            <div className="grid xl:grid-cols-[1fr_340px]">
-                <div className="p-6 sm:p-8">
+            className="min-w-0 overflow-hidden rounded-3xl border border-zinc-800 bg-[radial-gradient(900px_300px_at_0%_0%,rgba(250,204,21,0.07),transparent_60%)] bg-zinc-950">
+            <div className="grid min-w-0 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px]">
+                <div className="min-w-0 p-4 sm:p-6 xl:p-8">
                     <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
                         <div>
                             <p className="text-sm text-zinc-400">Value under contract</p>
@@ -602,9 +602,9 @@ function PortfolioOverview({ stats, pipeline, stage, onStage, upcoming, onOpen, 
                                 {stats.avg !== null && <> · portfolio health <span className="text-zinc-300">{stats.avg}/100</span></>}
                             </p>
                         </div>
-                        <dl className="flex divide-x divide-zinc-800">
+                        <dl className="grid w-full min-w-0 grid-cols-2 gap-4 sm:grid-cols-4">
                             {figures.map((f) => (
-                                <div key={f.label} className="px-5 first:pl-0 last:pr-0">
+                                <div key={f.label} className="min-w-0">
                                     <dt className="flex items-center gap-1.5 text-xs text-zinc-500"><span className={`size-1.5 rounded-full ${f.dot}`} />{f.label}</dt>
                                     <dd className="mt-1">
                                         {f.onClick ? (
@@ -623,7 +623,7 @@ function PortfolioOverview({ stats, pipeline, stage, onStage, upcoming, onOpen, 
                             <h2 className="text-sm font-medium text-zinc-300">Where every contract sits</h2>
                             {stage && <button onClick={() => onStage(null)} className="text-xs text-zinc-400 hover:text-white">Show all stages</button>}
                         </div>
-                        <div className="mt-5 overflow-x-auto">
+                        <div className="mt-5 w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain pb-2">
                             <div className="relative grid min-w-[640px] grid-cols-7">
                                 <span className="absolute left-[7%] right-[7%] top-[7px] h-px bg-gradient-to-r from-yellow-400/50 via-zinc-700 to-zinc-800" aria-hidden />
                                 {STAGES.map((s) => {
@@ -646,7 +646,7 @@ function PortfolioOverview({ stats, pipeline, stage, onStage, upcoming, onOpen, 
                 </div>
 
                 {/* Coming up */}
-                <aside className="border-t border-zinc-800 bg-black/20 p-6 sm:p-8 xl:border-l xl:border-t-0">
+                <aside className="min-w-0 border-t border-zinc-800 bg-black/20 p-4 sm:p-8 xl:border-l xl:border-t-0">
                     <div className="flex items-center justify-between">
                         <h2 className="text-sm font-medium text-zinc-300">Coming up</h2>
                         <CalendarClock className="size-4 text-zinc-600" />
@@ -690,7 +690,7 @@ function BoardView({ contracts, assessments, onOpen, onAdvance, advancingId }: {
     advancingId: string | null
 }) {
     return (
-        <div className="overflow-x-auto">
+        <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
             <div className="flex min-w-max gap-3 p-4">
                 {STAGES.map((s) => {
                     const items = contracts.filter((c) => stageOf(c.status) === s.key)
@@ -703,7 +703,7 @@ function BoardView({ contracts, assessments, onOpen, onAdvance, advancingId }: {
                                 </div>
                                 <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs tabular-nums text-zinc-300">{items.length}</span>
                             </div>
-                            <div className="flex max-h-[62vh] flex-col gap-2 overflow-y-auto p-2.5 pt-1">
+                            <div className="flex flex-col gap-2 p-2.5 pt-1 lg:max-h-[62dvh] lg:overflow-y-auto lg:overscroll-y-contain">
                                 {items.length === 0 && <p className="rounded-xl border border-dashed border-zinc-800 px-3 py-6 text-center text-xs text-zinc-600">Nothing in {s.label.toLowerCase()}</p>}
                                 {items.map((c) => {
                                     const a = assessments.get(c._id)!
@@ -746,6 +746,46 @@ function BoardView({ contracts, assessments, onOpen, onAdvance, advancingId }: {
 /* -------------------------------------------------------------------------- */
 /* Page                                                                        */
 /* -------------------------------------------------------------------------- */
+
+/** Primary entry points for self-service and assisted contract workflows. */
+function ContractQuickActions({ onUpload, onRequest, creatingRequest }: {
+    onUpload: () => void
+    onRequest: () => void
+    creatingRequest: boolean
+}) {
+    return (
+        <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:w-[510px] xl:shrink-0">
+            <button type="button" onClick={onUpload}
+                className="group flex min-w-0 flex-col rounded-2xl border border-zinc-800 bg-zinc-950 p-4 text-left transition-colors hover:border-zinc-600 hover:bg-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400">
+                <span className="flex w-full items-center justify-between">
+                    <span className="grid size-10 place-items-center rounded-xl border border-zinc-700 bg-zinc-800 text-zinc-200 transition-colors group-hover:text-yellow-400">
+                        <FileUp className="size-5" strokeWidth={1.7} aria-hidden="true" />
+                    </span>
+                    <ArrowUpRight className="size-4 text-zinc-500 transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5 group-hover:text-yellow-400" aria-hidden="true" />
+                </span>
+                <span className="mt-3 block text-sm font-semibold text-white">Import contract</span>
+                <span className="mt-1 block text-xs leading-relaxed text-zinc-400">Upload an existing agreement</span>
+                <span className="mt-3 flex w-full items-center gap-2 border-t border-zinc-800 pt-3 text-[11px] text-zinc-400">
+                    <FileText className="size-3.5 shrink-0" aria-hidden="true" /> PDF, DOC, DOCX &amp; images
+                </span>
+            </button>
+            <button type="button" onClick={onRequest} disabled={creatingRequest} aria-busy={creatingRequest}
+                className="group flex min-w-0 flex-col rounded-2xl border border-yellow-400/25 bg-yellow-400/[0.045] p-4 text-left transition-colors hover:border-yellow-400/60 hover:bg-yellow-400/[0.075] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-yellow-400 disabled:cursor-not-allowed disabled:opacity-50">
+                <span className="flex w-full items-center justify-between">
+                    <span className="grid size-10 place-items-center rounded-xl bg-yellow-400 text-zinc-950">
+                        {creatingRequest ? <RefreshCw className="size-5 animate-spin" aria-hidden="true" /> : <Scale className="size-5" strokeWidth={1.7} aria-hidden="true" />}
+                    </span>
+                    <ArrowUpRight className="size-4 text-yellow-400/70 transition-transform motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+                <span className="mt-3 block text-sm font-semibold text-white">{creatingRequest ? "Creating request…" : "Request legal support"}</span>
+                <span className="mt-1 block text-xs leading-relaxed text-zinc-400">Work with our legal professionals</span>
+                <span className="mt-3 flex w-full items-center gap-2 border-t border-yellow-400/15 pt-3 text-[11px] text-yellow-300/80">
+                    <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" /> Draft · Review · Renew
+                </span>
+            </button>
+        </div>
+    )
+}
 
 export default function ContractsPage() {
     const [view, setView] = useState<"contracts" | "requests">("contracts")
@@ -947,27 +987,28 @@ export default function ContractsPage() {
 
     const shown = view === "contracts" ? filteredContracts.length : filteredRequests.length
     const total = view === "contracts" ? contracts.length : requests.length
-    const selectCls = "h-10 rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-200 outline-none focus:border-yellow-400"
+    const selectCls = "h-10 min-w-0 max-w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-200 outline-none focus:border-yellow-400"
     const thead = "border-b border-zinc-800 bg-zinc-950/80 text-xs text-zinc-500"
     const rowCls = "cursor-pointer outline-none transition hover:bg-zinc-900/60 focus:bg-zinc-900/60"
     const focusFirstAttention = () => { switchView("contracts"); setSmart("attention"); setSort({ key: "health", dir: 1 }) }
     const smartCounts = Object.fromEntries(SMART_VIEWS.map((sv) => [sv.key, sv.key === "all" ? contracts.length : contracts.filter((c) => { const a = assessments.get(c._id); return a ? sv.match(c, a) : false }).length])) as Record<SmartView, number>
 
     return (
-        <main className="contracts-theme min-h-screen bg-black text-zinc-100">
-            <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+        <main className="contracts-theme w-full min-w-0 min-h-full bg-black text-zinc-100">
+            <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
 
                 {/* Header */}
-                <header className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
+                <header className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+                    <div className="min-w-0 xl:self-start">
                         <div className="flex items-center gap-2 text-sm font-medium text-yellow-400"><ShieldCheck className="size-4" />NyayMitra Legal Operations</div>
                         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Contract lifecycle</h1>
-                        <p className="mt-1 max-w-2xl text-sm text-zinc-400">Upload agreements you already have or ask our legal team to draft new ones, then track each from first draft to renewal.</p>
+                        <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-400">Manage, review and track your agreements from first draft to renewal.</p>
                     </div>
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                        <button onClick={() => setShowUploadModal(true)} className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-sm font-semibold hover:border-yellow-400/40 hover:bg-zinc-900"><Upload className="size-4" />Upload existing contract</button>
-                        <button onClick={() => setShowRequestModal(true)} disabled={creatingRequest} className="inline-flex items-center justify-center gap-2 rounded-xl bg-yellow-400 px-4 py-2.5 text-sm font-semibold text-black hover:bg-yellow-300 disabled:opacity-50"><Plus className="size-4" />Request from legal team</button>
-                    </div>
+                    <ContractQuickActions
+                        onUpload={() => setShowUploadModal(true)}
+                        onRequest={() => setShowRequestModal(true)}
+                        creatingRequest={creatingRequest}
+                    />
                 </header>
 
                 {error && (
@@ -1002,7 +1043,7 @@ export default function ContractsPage() {
                 </div>
 
                 {/* Workspace */}
-                <section className="mt-6 overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950/50">
+                <section className="mt-6 min-w-0 overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950/50">
                     <div role="tablist" aria-label="Workspace" className="grid border-b border-zinc-800 sm:grid-cols-2">
                         {([
                             ["contracts", FileText, "Contracts", contracts.length, "Agreements in your workspace, from first draft to renewal"],
@@ -1036,15 +1077,15 @@ export default function ContractsPage() {
                         </div>
                     )}
 
-                    <div className="flex flex-col gap-3 border-b border-zinc-800 px-6 py-4">
-                        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-                            <div className="relative flex-1">
+                    <div className="flex min-w-0 flex-col gap-3 border-b border-zinc-800 px-3 py-4 sm:px-6">
+                        <div className="flex min-w-0 flex-col gap-2 xl:flex-row xl:flex-wrap xl:items-center">
+                            <div className="relative min-w-0 flex-1">
                                 <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
                                 <input value={search} onChange={(e) => setSearch(e.target.value)}
                                     placeholder={view === "contracts" ? "Search by title, number or counterparty" : "Search requests"}
                                     className="h-10 w-full rounded-xl border border-zinc-800 bg-zinc-950 pl-9 pr-3 text-sm outline-none placeholder:text-zinc-500 focus:border-yellow-400" />
                             </div>
-                            <div className="grid grid-cols-2 gap-2 sm:flex">
+                            <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                                 <select value={status} onChange={(e) => setStatus(e.target.value)} className={selectCls} aria-label="Status">{statusOptions.map((o) => <option key={o}>{o}</option>)}</select>
                                 <select value={type} onChange={(e) => setType(e.target.value)} className={selectCls} aria-label="Type">{[ALL.type, ...CONTRACT_TYPES].map((o) => <option key={o}>{o}</option>)}</select>
                                 <select value={priority} onChange={(e) => setPriority(e.target.value)} className={selectCls} aria-label="Priority">{[ALL.priority, ...PRIORITIES].map((o) => <option key={o}>{o}</option>)}</select>
@@ -1061,7 +1102,7 @@ export default function ContractsPage() {
                         </div>
 
                         {view === "contracts" && (
-                            <div className="flex gap-2 overflow-x-auto" role="group" aria-label="Quick filters">
+                            <div className="flex w-full min-w-0 gap-2 overflow-x-auto overscroll-x-contain" role="group" aria-label="Quick filters">
                                 {SMART_VIEWS.filter((sv) => sv.key === "all" || sv.key === smart || smartCounts[sv.key] > 0).map((sv) => {
                                     const on = smart === sv.key
                                     return (
@@ -1096,7 +1137,7 @@ export default function ContractsPage() {
                         <BoardView contracts={filteredContracts} assessments={assessments}
                             onOpen={(c) => setSelected({ kind: "contract", item: c })} onAdvance={advance} advancingId={advancingId} />
                     ) : view === "contracts" ? (
-                        <div className="overflow-x-auto">
+                        <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
                             <div className="min-w-[1260px]" role="table">
                                 <div role="row" className={`grid ${LEDGER} gap-4 border-b border-zinc-800 px-6 py-3 text-xs text-zinc-500`}>
                                     <ColHead label="Contract" k="title" sort={sort} setSort={setSort} />
@@ -1179,7 +1220,7 @@ export default function ContractsPage() {
                             </div>
                         </div>
                     ) : (
-                        <div className="overflow-x-auto">
+                        <div className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain">
                             <div className="min-w-[1230px]" role="table">
                                 <div role="row" className={`grid ${REQ_LEDGER} gap-4 border-b border-zinc-800 px-6 py-3 text-xs text-zinc-500`}>
                                     <ColHead label="Request" k="title" sort={sort} setSort={setSort} />

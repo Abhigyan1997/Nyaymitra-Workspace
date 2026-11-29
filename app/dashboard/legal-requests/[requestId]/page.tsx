@@ -602,8 +602,8 @@ export default function LegalRequestDetailPage() {
 
     if (loading) {
         return (
-            <main className="min-h-screen bg-[#070707] text-white">
-                <div className="flex min-h-screen items-center justify-center">
+            <main className="flex w-full min-w-0 min-h-full items-center justify-center bg-[#070707] text-white">
+                <div className="flex items-center justify-center">
                     <div className="text-center">
                         <Loader2 className="mx-auto h-7 w-7 animate-spin text-amber-400" />
 
@@ -618,8 +618,8 @@ export default function LegalRequestDetailPage() {
 
     if (error || !request) {
         return (
-            <main className="min-h-screen bg-[#070707] text-white">
-                <div className="mx-auto max-w-4xl px-4 py-8">
+            <main className="w-full min-w-0 min-h-full bg-[#070707] text-white">
+                <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
                     <button
                         type="button"
                         onClick={() => router.back()}
@@ -639,8 +639,8 @@ export default function LegalRequestDetailPage() {
     }
 
     return (
-        <main className="min-h-screen bg-[#070707] text-white">
-            <div className="mx-auto max-w-[1200px] px-4 py-6 sm:px-6 lg:px-8">
+        <main className="w-full min-w-0 min-h-full bg-[#070707] text-white">
+            <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
 
                 {/* Header */}
                 <div className="border-b border-white/[0.06] pb-6">

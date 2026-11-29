@@ -1690,7 +1690,7 @@ export default function ContractIntelligencePage() {
             <Styles />
             <div className="ci-stage ci-stage-fade pointer-events-none absolute inset-x-0 top-0 h-[560px]" aria-hidden />
 
-            <div className="relative mx-auto max-w-6xl p-4 sm:p-6 lg:p-8">
+            <div className="relative w-full min-w-0 p-4 sm:p-6 lg:px-8 lg:py-6">
                 {/* Top bar */}
                 <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-400">
                     <nav aria-label="Breadcrumb" className="flex items-center gap-1.5">

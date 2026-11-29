@@ -353,8 +353,8 @@ function Pill({
   return (
     <span
       className={`rounded-full px-2.5 py-1 text-xs font-medium ${tone === "primary"
-          ? "bg-primary/10 text-primary"
-          : "bg-muted text-muted-foreground"
+        ? "bg-primary/10 text-primary"
+        : "bg-muted text-muted-foreground"
         }`}
     >
       {children}
@@ -697,7 +697,7 @@ export default function TeamPage() {
   const barTotal = liveMembers.length + invitations.length;
 
   return (
-    <div className={`${display.variable} tm-root min-h-full bg-background`}>
+    <div className={`${display.variable} tm-root w-full min-w-0 min-h-full bg-background`}>
       <style>{`
         .tm-display { font-family: var(--font-team-display), ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.025em; }
         @keyframes tm-slide { from { transform: translateX(32px); opacity: 0 } to { transform: none; opacity: 1 } }
@@ -711,7 +711,7 @@ export default function TeamPage() {
         }
       `}</style>
 
-      <div className="mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-6 lg:px-10">
+      <div className="w-full min-w-0 px-4 py-6 sm:px-6 lg:px-8">
         {/* ---------- Header ---------- */}
         <header className="mb-10">
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
@@ -875,8 +875,8 @@ export default function TeamPage() {
                 aria-selected={view === tab.id}
                 onClick={() => setView(tab.id)}
                 className={`inline-flex items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition ${view === tab.id
-                    ? "bg-background text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
                   }`}
               >
                 <tab.icon className="h-4 w-4" />
@@ -1412,10 +1412,10 @@ function LevelPicker({
                 : undefined
             }
             className={`h-8 rounded-md px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active && opt === 0
-                ? "bg-background text-foreground shadow-sm"
-                : !active
-                  ? "text-muted-foreground hover:text-foreground"
-                  : ""
+              ? "bg-background text-foreground shadow-sm"
+              : !active
+                ? "text-muted-foreground hover:text-foreground"
+                : ""
               }`}
           >
             {opt === 0 ? "None" : LEVEL_LABEL[opt]}
@@ -1461,8 +1461,8 @@ function AccessFields({
                 aria-pressed={active}
                 onClick={() => onProfessionalRole(type.value)}
                 className={`rounded-xl border px-3 py-3 text-left text-sm font-medium transition ${active
-                    ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary"
-                    : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
+                  ? "border-primary bg-primary/5 text-foreground ring-1 ring-primary"
+                  : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground"
                   }`}
               >
                 {type.label}
@@ -1497,8 +1497,8 @@ function AccessFields({
                 aria-pressed={active}
                 onClick={() => onWorkspaceRole(role.value)}
                 className={`flex items-start gap-3 rounded-xl border p-3 text-left transition ${active
-                    ? "border-primary bg-primary/5 ring-1 ring-primary"
-                    : "border-border hover:border-primary/30 hover:bg-muted/40"
+                  ? "border-primary bg-primary/5 ring-1 ring-primary"
+                  : "border-border hover:border-primary/30 hover:bg-muted/40"
                   }`}
               >
                 <div

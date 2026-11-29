@@ -274,15 +274,45 @@ export function readinessFor(c: Contract, stage: StageKey): Check[] {
 /* Formatting                                                                  */
 /* -------------------------------------------------------------------------- */
 
-export function moneyCompact(value?: number | null, currency = "INR") {
-    if (value === undefined || value === null || Number.isNaN(Number(value))) return "—"
-    try {
-        return new Intl.NumberFormat("en-IN", {
-            style: "currency", currency, notation: "compact", maximumFractionDigits: 1,
-        }).format(Number(value))
-    } catch {
-        return `${currency} ${value}`
+export function moneyCompact(
+    value?: number | null,
+    currency = "INR"
+): string {
+    if (value === undefined || value === null) return "—"
+
+    const amount = Number(value)
+
+    if (!Number.isFinite(amount)) return "—"
+
+    const code = currency.toUpperCase()
+
+    const symbols: Record<string, string> = {
+        INR: "₹",
+        USD: "$",
+        EUR: "€",
+        GBP: "£",
+        JPY: "¥",
+        AED: "AED ",
     }
+
+    const symbol = symbols[code] ?? `${code} `
+    const absolute = Math.abs(amount)
+    const sign = amount < 0 ? "-" : ""
+
+    const format = (n: number) =>
+        n.toFixed(1).replace(/\.0$/, "")
+
+    const units: [number, string][] = code === "INR"
+        ? [[1e7, "Cr"], [1e5, "L"], [1e3, "K"]]
+        : [[1e9, "B"], [1e6, "M"], [1e3, "K"]]
+
+    for (const [divisor, suffix] of units) {
+        if (absolute >= divisor) {
+            return `${sign}${symbol}${format(absolute / divisor)}${suffix}`
+        }
+    }
+
+    return `${sign}${symbol}${format(absolute)}`
 }
 
 export function dueLabel(days: number | null) {

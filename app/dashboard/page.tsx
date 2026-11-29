@@ -21,6 +21,10 @@ import {
   RefreshCw,
   Scale,
   ShieldCheck,
+  Sunrise,
+  Sun,
+  Sunset,
+  MoonStar,
   Users,
 } from 'lucide-react'
 import { premiumToast } from '@/lib/premium-toast'
@@ -515,7 +519,7 @@ const Panel = ({
   className?: string
 }) => (
   <div
-    className={`rounded-3xl border border-white/[0.07] bg-white/[0.025] backdrop-blur-xl ${className}`}
+    className={`min-w-0 w-full rounded-2xl sm:rounded-3xl border border-white/[0.07] bg-white/[0.025] backdrop-blur-xl ${className}`}
   >
     {children}
   </div>
@@ -530,7 +534,7 @@ const PanelTitle = ({
   hint?: string
   action?: React.ReactNode
 }) => (
-  <div className="flex items-start justify-between gap-4 mb-4">
+  <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-4 mb-4">
     <div className="min-w-0">
       <h2 className="text-base font-semibold text-white tracking-tight">{title}</h2>
       {hint && <p className="text-xs text-slate-500 mt-0.5">{hint}</p>}
@@ -548,7 +552,7 @@ const LinkButton = ({
 }) => (
   <button
     onClick={onClick}
-    className="group inline-flex items-center gap-1 text-xs text-amber-400 hover:text-amber-300 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 rounded"
+    className="group inline-flex shrink-0 items-center gap-1 text-xs text-amber-400 hover:text-amber-300 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 rounded"
   >
     {children}
     <ArrowUpRight className="w-3 h-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
@@ -589,8 +593,8 @@ const EmptyNote = ({
 ========================================================= */
 
 const DashboardSkeleton = () => (
-  <div className="min-h-screen bg-[#070707] text-white">
-    <div className="max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
+  <div className="w-full min-w-0 min-h-full bg-[#070707] text-white">
+    <div className="w-full min-w-0 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
       <div className="animate-pulse space-y-5">
         <div className="h-72 rounded-3xl bg-white/[0.04]" />
         <div className="h-40 rounded-3xl bg-white/[0.04]" />
@@ -622,7 +626,7 @@ const ErrorState = ({
       <p className="text-sm text-slate-500 leading-6 mb-6">{message}</p>
       <button
         onClick={onRetry}
-        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-black text-sm font-semibold hover:bg-amber-300 transition"
+        className="inline-flex w-full sm:w-auto min-h-11 justify-center items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-amber-400 text-black text-sm font-semibold hover:bg-amber-300 transition"
       >
         <RefreshCw className="w-4 h-4" />
         Try again
@@ -681,125 +685,67 @@ const ringStroke: Record<string, string> = {
   documentation: '#34d399',
 }
 
-const HealthRings = ({
-  health,
-  score,
-}: {
+const HealthRings = ({ health, score }: {
   health: DashboardData['legalHealth']
   score: number
 }) => {
   const reduce = useReducedMotion()
   const animatedScore = useCountUp(score, 1400)
-  const label =
-    score >= 80 ? 'Healthy' : score >= 60 ? 'Good' : score >= 40 ? 'Needs attention' : 'At risk'
+  const label = score >= 80 ? 'Healthy' : score >= 60 ? 'Good' : score >= 40 ? 'Needs attention' : 'At risk'
+  const risk = (health.risk || 'unknown').toLowerCase()
+  const riskStyle = risk === 'high' ? 'border-red-400/20 text-red-300 bg-red-400/10' : risk === 'medium' ? 'border-amber-400/20 text-amber-300 bg-amber-400/10' : risk === 'low' ? 'border-emerald-400/20 text-emerald-300 bg-emerald-400/10' : 'border-white/10 text-slate-400'
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-6">
-      <div className="relative w-56 h-56 sm:w-64 sm:h-64 flex-shrink-0">
-        <svg viewBox="0 0 240 240" className="w-full h-full">
-          {/* slow rotating outer tick ring */}
-          <motion.circle
-            cx="120"
-            cy="120"
-            r="116"
-            fill="none"
-            stroke="rgba(255,255,255,0.12)"
-            strokeWidth="1"
-            strokeDasharray="2 7"
-            style={{ transformOrigin: '120px 120px' }}
-            animate={reduce ? undefined : { rotate: 360 }}
-            transition={{ duration: 60, repeat: Infinity, ease: 'linear' }}
-          />
-          <g transform="rotate(-90 120 120)">
-            {RING_DEFS.map((ring, i) => {
-              const value = clamp(
-                (health as unknown as Record<string, number>)[ring.key] || 0
-              )
-              const c = 2 * Math.PI * ring.r
-              return (
-                <g key={ring.key}>
-                  <circle
-                    cx="120"
-                    cy="120"
-                    r={ring.r}
-                    fill="none"
-                    stroke="rgba(255,255,255,0.06)"
-                    strokeWidth="11"
-                  />
-                  <motion.circle
-                    cx="120"
-                    cy="120"
-                    r={ring.r}
-                    fill="none"
-                    stroke={ringStroke[ring.key]}
-                    strokeWidth="11"
-                    strokeLinecap="round"
-                    strokeDasharray={c}
-                    initial={{ strokeDashoffset: c }}
-                    animate={{ strokeDashoffset: c * (1 - value / 100) }}
-                    transition={{
-                      duration: reduce ? 0 : 1.5,
-                      delay: reduce ? 0 : 0.25 + i * 0.18,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                    style={{ filter: `drop-shadow(0 0 6px ${ringStroke[ring.key]}55)` }}
-                  />
+    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduce ? 0 : 0.5 }}
+      className="w-full min-w-0 rounded-2xl sm:rounded-3xl border border-white/10 bg-black/25 p-3 sm:p-6"
+      aria-label="Legal health monitor">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="grid size-11 shrink-0 place-items-center rounded-xl border border-amber-400/20 bg-amber-400/10 text-amber-400"><ShieldCheck className="size-5" /></div>
+          <div><h2 className="text-base font-semibold text-white">Legal Health Monitor</h2><p className="mt-1 text-xs text-slate-400">Workspace risk assessment</p></div>
+        </div>
+        <span className={`rounded-full border px-3 py-1 text-xs font-medium capitalize ${riskStyle}`}>{risk} risk</span>
+      </div>
+      <div className="mt-4 grid min-w-0 grid-cols-1 items-center gap-4 sm:gap-5 min-[1600px]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="relative mx-auto aspect-square w-full max-w-[280px] sm:max-w-[320px]">
+          <svg viewBox="0 0 280 280" className="h-full w-full" aria-hidden="true">
+            <circle cx="140" cy="140" r="134" fill="none" stroke="rgba(255,255,255,0.12)" strokeDasharray="1 7" strokeWidth="1.5" />
+            <g transform="rotate(-90 140 140)">
+              {RING_DEFS.map((ring, i) => {
+                const radius = ring.r + 20
+                const value = clamp((health as unknown as Record<string, number>)[ring.key] || 0)
+                const c = 2 * Math.PI * radius
+                return <g key={ring.key}>
+                  <circle cx="140" cy="140" r={radius} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="10" />
+                  {value > 0 && <motion.circle cx="140" cy="140" r={radius} fill="none" stroke={ringStroke[ring.key]} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - value / 100) }} transition={{ duration: reduce ? 0 : 1.4, delay: reduce ? 0 : i * 0.15 }} />}
                 </g>
-              )
-            })}
-          </g>
-        </svg>
-
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-5xl font-semibold text-white tracking-tighter tabular-nums">
-            {animatedScore}
-          </span>
-          <span className="text-xs text-slate-500 mt-0.5">{label}</span>
+              })}
+            </g>
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center [container-type:inline-size]">
+            <span className="text-[clamp(7px,3.5cqw,10px)] font-medium uppercase tracking-[0.12em] text-slate-400">Health score</span>
+            <span className="mt-0.5 text-[clamp(24px,19cqw,60px)] font-semibold leading-none tracking-tighter text-white tabular-nums">{animatedScore}</span>
+            <span className="mt-0.5 text-[clamp(8px,4cqw,12px)] text-slate-400">out of 100</span>
+            <span className={`mt-1 text-[clamp(8px,4cqw,12px)] font-medium ${score >= 80 ? 'text-emerald-300' : score >= 40 ? 'text-amber-300' : 'text-red-300'}`}>{label}</span>
+          </div>
         </div>
-
-        {/* soft pulse behind score */}
-        {!reduce && (
-          <motion.span
-            className="absolute inset-[26%] rounded-full border border-amber-400/20"
-            animate={{ scale: [1, 1.18], opacity: [0.5, 0] }}
-            transition={{ duration: 2.8, repeat: Infinity, ease: 'easeOut' }}
-          />
-        )}
-      </div>
-
-      <div className="w-full sm:w-44 space-y-3">
-        {RING_DEFS.map((ring) => {
-          const value = clamp(
-            (health as unknown as Record<string, number>)[ring.key] || 0
-          )
-          return (
-            <div key={ring.key} className="flex items-center gap-3">
-              <span
-                className="w-2.5 h-2.5 rounded-full flex-shrink-0"
-                style={{ background: ringStroke[ring.key] }}
-              />
-              <span className="text-xs text-slate-400 flex-1">{ring.label}</span>
-              <span className="text-sm font-medium text-white tabular-nums">
-                <CountUp value={value} />%
-              </span>
+        <div className="min-w-0 space-y-4">
+          {RING_DEFS.map((ring, i) => {
+            const value = clamp((health as unknown as Record<string, number>)[ring.key] || 0)
+            const Icon = ring.key === 'contracts' ? FileText : ring.key === 'compliance' ? ShieldCheck : FolderLock
+            return <div key={ring.key}>
+              <div className="mb-2 flex items-center gap-2 text-sm"><Icon className="size-4 shrink-0" style={{ color: ringStroke[ring.key] }} /><span className="flex-1 text-slate-300">{ring.label}</span><span className="font-semibold text-white tabular-nums"><CountUp value={value} />%</span></div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]"><motion.div className="h-full rounded-full" style={{ backgroundColor: ringStroke[ring.key] }} initial={{ width: 0 }} animate={{ width: `${value}%` }} transition={{ duration: reduce ? 0 : 1, delay: reduce ? 0 : i * 0.12 }} /></div>
             </div>
-          )
-        })}
-        <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between">
-          <span className="text-xs text-slate-500">Risk level</span>
-          <span
-            className={`text-xs font-medium capitalize ${health.risk === 'high'
-              ? 'text-red-400'
-              : health.risk === 'medium'
-                ? 'text-amber-400'
-                : 'text-emerald-400'
-              }`}
-          >
-            {health.risk || 'Unknown'}
-          </span>
+          })}
         </div>
       </div>
-    </div>
+      <div className="mt-5 flex items-center gap-3 border-t border-white/[0.08] pt-4">
+        <span className={`size-2 shrink-0 rounded-full ${score >= 80 ? 'bg-emerald-400' : score >= 40 ? 'bg-amber-400' : 'bg-red-400'}`} />
+        <div><p className="text-sm font-medium text-white">{score >= 80 ? 'Your workspace is healthy' : 'Your workspace needs attention'}</p><p className="mt-1 text-xs text-slate-400">Monitor contracts, compliance and documentation.</p></div>
+      </div>
+    </motion.section>
   )
 }
 
@@ -821,6 +767,15 @@ const Hero = ({
   const reduce = useReducedMotion()
   const ref = useRef<HTMLDivElement>(null)
   const { business, attention, compliance } = dashboard
+  const [greeting, setGreeting] = useState('Welcome')
+  useEffect(() => {
+    const update = () => setGreeting(getGreeting())
+    update()
+    const timer = window.setInterval(update, 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const GreetingIcon = greeting === 'Good morning' ? Sunrise : greeting === 'Good afternoon' ? Sun : greeting === 'Good evening' ? Sunset : greeting === 'Good night' ? MoonStar : Sun
+
 
   const urgent = attention.length
   const headline =
@@ -845,7 +800,7 @@ const Hero = ({
       <div
         ref={ref}
         onMouseMove={onMove}
-        className="relative p-6 sm:p-8 lg:p-10"
+        className="relative p-3 min-[380px]:p-4 sm:p-8 lg:p-10"
         style={
           {
             '--mx': '70%',
@@ -862,8 +817,8 @@ const Hero = ({
           }}
         />
 
-        <div className="relative grid lg:grid-cols-[1.15fr_1fr] gap-10 items-center">
-          <div>
+        <div className="relative grid min-w-0 grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-5 sm:gap-8 items-center">
+          <div className="min-w-0 break-words">
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span className="relative flex w-2 h-2">
                 <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 animate-ping" />
@@ -872,11 +827,40 @@ const Hero = ({
               {business.companyName}
             </div>
 
-            <p className="text-sm text-amber-400 mt-5">
-              {getGreeting()}, {firstName}
-            </p>
+            <motion.div
+              initial={reduce ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduce ? 0 : 0.6 }}
+              className="relative mt-6 min-w-0"
+            >
+              <div className="mb-4 flex items-center gap-3">
+                <motion.div
+                  animate={reduce ? undefined : { y: [0, -3, 0] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="grid size-11 shrink-0 place-items-center rounded-2xl border border-amber-400/20 bg-amber-400/10 text-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.12)]"
+                >
+                  <GreetingIcon className="size-6" strokeWidth={1.5} aria-hidden="true" />
+                </motion.div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-400">Your legal workspace</p>
+                  <p className="mt-1 text-xs text-slate-500">A new day. New possibilities.</p>
+                </div>
+              </div>
+              <p className="text-3xl font-semibold leading-[1.12] tracking-tight text-white sm:text-4xl xl:text-5xl">
+                <motion.span className="block" initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.5 }}>
+                  {greeting},
+                </motion.span>
+                <motion.span className="mt-1 block break-words bg-gradient-to-r from-amber-200 via-amber-400 to-orange-400 bg-clip-text pb-1 text-4xl text-transparent sm:text-5xl xl:text-6xl" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.65, delay: reduce ? 0 : 0.15 }}>
+                  {firstName}.
+                </motion.span>
+              </p>
+              <div className="my-5 flex items-center gap-3" aria-hidden="true">
+                <motion.span className="h-[3px] w-12 origin-left rounded-full bg-amber-400" initial={reduce ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: reduce ? 0 : 0.7, delay: reduce ? 0 : 0.2 }} />
+                <span className="h-px flex-1 bg-gradient-to-r from-amber-400/20 to-transparent" />
+              </div>
+            </motion.div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight text-white mt-2 leading-[1.1] max-w-xl">
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight text-white mt-2 leading-[1.2] max-w-xl">
               {words.map((w, i) => (
                 <motion.span
                   key={`${w}-${i}`}
@@ -895,31 +879,31 @@ const Hero = ({
               place.
             </p>
 
-            <div className="flex items-center gap-2 flex-wrap mt-6">
+            <div className="flex items-center gap-2 flex-wrap mt-4 sm:mt-6">
               <button
                 onClick={() => onNavigate('/dashboard/documents')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400 text-black text-xs font-semibold hover:bg-amber-300 transition shadow-lg shadow-amber-400/10"
+                className="inline-flex w-full sm:w-auto min-h-11 justify-center items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl bg-amber-400 text-black text-xs font-semibold hover:bg-amber-300 transition shadow-lg shadow-amber-400/10"
               >
                 <CloudUpload className="w-3.5 h-3.5" />
                 Upload document
               </button>
               <button
                 onClick={() => onNavigate('/dashboard/legal-requests')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/[0.1] text-xs text-slate-300 hover:bg-white/[0.05] hover:text-white transition"
+                className="inline-flex w-full sm:w-auto min-h-11 justify-center items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl border border-white/[0.1] text-xs text-slate-300 hover:bg-white/[0.05] hover:text-white transition"
               >
                 <Scale className="w-3.5 h-3.5" />
                 Raise legal request
               </button>
               <button
                 onClick={() => onNavigate('/dashboard/contracts')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/[0.1] text-xs text-slate-300 hover:bg-white/[0.05] hover:text-white transition"
+                className="inline-flex w-full sm:w-auto min-h-11 justify-center items-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl border border-white/[0.1] text-xs text-slate-300 hover:bg-white/[0.05] hover:text-white transition"
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
                 Request contract
               </button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap mt-6">
+            <div className="flex items-center gap-2 flex-wrap mt-4 sm:mt-6">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/15 bg-emerald-400/[0.06] px-3 py-1 text-[11px] text-emerald-300">
                 <CheckCircle2 className="w-3 h-3" />
                 {business.registrationStatus || 'Workspace active'}
@@ -937,7 +921,7 @@ const Hero = ({
             </div>
           </div>
 
-          <div className="flex justify-center lg:justify-end">
+          <div className="flex w-full min-w-0 justify-center">
             <HealthRings health={dashboard.legalHealth} score={score} />
           </div>
         </div>
@@ -1026,7 +1010,7 @@ const Runway = ({
   const overdueCount = items.filter((i) => i.days < 0 && i.tone !== 'emerald').length
 
   return (
-    <Panel className="p-5 sm:p-6">
+    <Panel className="p-3 sm:p-6">
       <PanelTitle
         title="Deadline runway"
         hint={
@@ -1042,7 +1026,7 @@ const Runway = ({
         }
       />
 
-      <div className="relative h-36 mt-2">
+      <div className="overflow-x-auto pb-2"><div className="relative h-36 mt-2 mx-3 sm:mx-4 min-w-[280px]">
         {/* overdue zone */}
         <div
           className="absolute top-0 bottom-8 left-0 rounded-l-xl bg-gradient-to-r from-red-400/[0.07] to-transparent"
@@ -1144,13 +1128,13 @@ const Runway = ({
         })}
 
         {items.length === 0 && (
-          <div className="absolute inset-0 bottom-8 flex items-center justify-center">
+          <div className="absolute inset-0 bottom-8 flex items-center justify-center px-2 text-center">
             <p className="text-xs text-slate-600">
               Add compliance obligations to see them plotted here.
             </p>
           </div>
         )}
-      </div>
+      </div></div>
     </Panel>
   )
 }
@@ -1218,19 +1202,19 @@ const StatStrip = ({
 
   return (
     <Panel className="overflow-hidden">
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 divide-white/[0.06] lg:divide-x">
+      <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-5 divide-white/[0.06] 2xl:divide-x">
         {stats.map((s, i) => (
           <button
             key={s.label}
             onClick={() => onNavigate(s.path)}
-            className={`group relative text-left p-5 transition hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400 ${i > 0 ? 'max-lg:border-t max-lg:border-white/[0.06]' : ''
+            className={`group relative min-w-0 break-words text-left p-3 sm:p-5 transition hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-amber-400 ${i > 0 ? 'max-2xl:border-t max-lg:border-white/[0.06]' : ''
               }`}
           >
             <div className="flex items-center justify-between">
               <s.icon className={`w-4 h-4 ${toneText[s.tone]}`} />
               <ArrowUpRight className="w-3.5 h-3.5 text-slate-700 transition group-hover:text-slate-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
             </div>
-            <p className="text-4xl font-semibold text-white tracking-tighter mt-5">
+            <p className="text-3xl sm:text-4xl font-semibold text-white tracking-tighter mt-3 sm:mt-5">
               <CountUp value={s.value} />
             </p>
             <p className="text-sm text-slate-300 mt-1">{s.label}</p>
@@ -1260,7 +1244,7 @@ const AttentionQueue = ({
 
   return (
     <Panel className="overflow-hidden">
-      <div className="px-5 sm:px-6 pt-5 sm:pt-6">
+      <div className="px-3 sm:px-6 pt-5 sm:pt-6">
         <PanelTitle
           title="Needs your attention"
           hint="Sorted by what’s most urgent"
@@ -1473,7 +1457,7 @@ const Workbench = ({
 
   return (
     <Panel className="overflow-hidden">
-      <div className="px-5 sm:px-6 pt-5 sm:pt-6">
+      <div className="px-3 sm:px-6 pt-5 sm:pt-6">
         <PanelTitle
           title="Workbench"
           hint="Everything in motion across your workspace"
@@ -1482,7 +1466,7 @@ const Workbench = ({
 
         <div
           role="tablist"
-          className="relative flex gap-1 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
+          className="relative flex min-w-0 max-w-full gap-1 overflow-x-auto no-scrollbar -mx-1 px-1 pb-0.5"
         >
           {tabs.map((t) => {
             const isActive = t.key === tab
@@ -1492,7 +1476,7 @@ const Workbench = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setTab(t.key)}
-                className={`relative px-3.5 py-2 text-xs whitespace-nowrap rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${isActive ? 'text-white' : 'text-slate-500 hover:text-slate-300'
+                className={`relative shrink-0 px-3.5 py-3 text-xs whitespace-nowrap rounded-lg transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${isActive ? 'text-white' : 'text-slate-500 hover:text-slate-300'
                   }`}
               >
                 {isActive && (
@@ -1521,13 +1505,13 @@ const Workbench = ({
           transition={{ duration: 0.2 }}
         >
           <div
-            className="grid gap-2 px-5 sm:px-6 mt-5 mb-5"
+            className="grid gap-1.5 sm:gap-2 px-3 sm:px-6 mt-5 mb-5"
             style={{ gridTemplateColumns: `repeat(${active.chips.length}, minmax(0, 1fr))` }}
           >
             {active.chips.map((c) => (
               <div
                 key={c.label}
-                className="rounded-xl bg-white/[0.025] border border-white/[0.05] p-3"
+                className="min-w-0 break-words rounded-xl bg-white/[0.025] border border-white/[0.05] p-2 sm:p-3"
               >
                 <p className={`text-xl font-semibold ${toneText[c.tone]}`}>
                   <CountUp value={c.value} duration={600} />
@@ -1549,14 +1533,14 @@ const Workbench = ({
                   initial={reduce ? false : { opacity: 0, x: -8 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.04 }}
-                  className="px-5 sm:px-6 py-4 flex items-center gap-4 hover:bg-white/[0.02] transition"
+                  className="px-3 sm:px-6 py-4 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-4 hover:bg-white/[0.02] transition"
                 >
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 bg-white/[0.04] ${toneText[row.iconTone]}`}
                   >
                     <row.icon className="w-4 h-4" />
                   </div>
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-[80px]">
                     <p className="text-sm font-medium text-white truncate">{row.title}</p>
                     <p className="text-[11px] text-slate-600 mt-1 truncate">{row.sub}</p>
                   </div>
@@ -1587,7 +1571,7 @@ const DocumentsPanel = ({
   data: DashboardData['documents']
   onViewAll: () => void
 }) => (
-  <Panel className="p-5 sm:p-6">
+  <Panel className="p-3 sm:p-6">
     <PanelTitle
       title="Document vault"
       hint={`${data.total} stored securely${data.expiring.length ? ` · ${data.expiring.length} expiring` : ''
@@ -1633,7 +1617,7 @@ const TeamPanel = ({
   data: DashboardData['team']
   onViewAll: () => void
 }) => (
-  <Panel className="p-5 sm:p-6">
+  <Panel className="p-3 sm:p-6">
     <PanelTitle
       title="Legal team"
       hint={`${data.active} active ${data.active === 1 ? 'member' : 'members'}`}
@@ -1709,9 +1693,9 @@ const OperationsPanel = ({ data }: { data: DashboardData['monthlyOperations'] })
   ]
 
   return (
-    <Panel className="p-5 sm:p-6">
+    <Panel className="p-3 sm:p-6">
       <PanelTitle title="This month" hint="Legal operations activity" />
-      <div className="flex items-center gap-5">
+      <div className="flex flex-col items-center gap-4">
         <div className="relative w-20 h-20 flex-shrink-0">
           <svg viewBox="0 0 80 80" className="w-full h-full -rotate-90">
             <circle cx="40" cy="40" r="34" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="7" />
@@ -1734,7 +1718,7 @@ const OperationsPanel = ({ data }: { data: DashboardData['monthlyOperations'] })
             <span className="text-[9px] text-slate-600">done</span>
           </div>
         </div>
-        <dl className="flex-1 grid grid-cols-2 gap-x-4 gap-y-2">
+        <dl className="w-full min-w-0 grid grid-cols-1 min-[380px]:grid-cols-2 gap-x-4 gap-y-2">
           {rows.map(([label, value, tone]) => (
             <div key={label} className="flex items-baseline justify-between gap-2">
               <dt className="text-[11px] text-slate-500">{label}</dt>
@@ -1750,7 +1734,7 @@ const OperationsPanel = ({ data }: { data: DashboardData['monthlyOperations'] })
 }
 
 const ActivityPanel = ({ items }: { items: DashboardActivity[] }) => (
-  <Panel className="p-5 sm:p-6">
+  <Panel className="p-3 sm:p-6">
     <PanelTitle title="Recent activity" hint="What your team did lately" />
     {items.length === 0 ? (
       <p className="text-xs text-slate-600 py-4">Activity will appear as your team works.</p>
@@ -1878,7 +1862,7 @@ export default function DashboardPage() {
   )
 
   return (
-    <div className="min-h-screen bg-[#070707] text-white">
+    <div className="w-full min-w-0 min-h-full bg-[#070707] text-white">
       <style>{`
         .no-scrollbar::-webkit-scrollbar{display:none}
         .no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
@@ -1886,9 +1870,9 @@ export default function DashboardPage() {
 
       <Ambient />
 
-      <main className="relative max-w-[1500px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="relative w-full min-w-0 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
         {/* top bar */}
-        <header className="flex items-center justify-between mb-6">
+        <header className="flex flex-wrap items-center justify-between gap-2 mb-4 sm:mb-6">
           <p className="text-xs text-slate-500">Legal operations workspace</p>
           <button
             onClick={async () => {
@@ -1907,7 +1891,7 @@ export default function DashboardPage() {
           </button>
         </header>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           <Hero
             firstName={firstName}
             dashboard={dashboard}
@@ -1923,8 +1907,8 @@ export default function DashboardPage() {
 
           <StatStrip overview={dashboard.overview} onNavigate={navigateTo} />
 
-          <div className="grid lg:grid-cols-3 gap-5 items-start">
-            <div className="lg:col-span-2 space-y-5">
+          <div className="grid min-w-0 grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-5 items-start">
+            <div className="min-w-0 xl:col-span-2 space-y-4 sm:space-y-5">
               <AttentionQueue
                 items={dashboard.attention}
                 onNavigate={handleAttentionNavigation}
@@ -1932,7 +1916,7 @@ export default function DashboardPage() {
               <Workbench dashboard={dashboard} onNavigate={navigateTo} />
             </div>
 
-            <div className="space-y-5">
+            <div className="min-w-0 space-y-4 sm:space-y-5">
               <DocumentsPanel
                 data={dashboard.documents}
                 onViewAll={() => navigateTo('/dashboard/documents')}
